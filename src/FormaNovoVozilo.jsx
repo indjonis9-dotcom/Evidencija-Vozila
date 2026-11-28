@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
+import { ocistiTablicu } from './tablicaHelper'
 
 export default function FormaNovoVozilo({ onSacuvano, onOtkazi }) {
   const [tablica, setTablica] = useState('')
@@ -15,13 +16,15 @@ export default function FormaNovoVozilo({ onSacuvano, onOtkazi }) {
     e.preventDefault()
     setGreska(null)
 
-    if (!tablica.trim()) { setGreska('Tablica je obavezna.'); return }
+    const tablicaUpper = ocistiTablicu(tablica)
+
+    if (!tablicaUpper) { setGreska('Tablica je obavezna.'); return }
     if (!tipVozila) { setGreska('Tip vozila je obavezan.'); return }
 
     setCuvam(true)
 
     const { error } = await supabase.from('vozila').insert({
-      tablica: tablica.trim().toUpperCase(),
+      tablica: tablicaUpper,
       firma_id: firmaId || null,
       tip_vozila: tipVozila,
       kategorija: kategorija,
@@ -51,7 +54,14 @@ export default function FormaNovoVozilo({ onSacuvano, onOtkazi }) {
 
       <div style={{ marginBottom: 10 }}>
         <label>Tablica *</label>
-        <input type="text" value={tablica} onChange={(e) => setTablica(e.target.value)} placeholder="npr. BG123AB" style={{ width: '100%', padding: 8, marginTop: 4 }} required />
+        <input
+          type="text"
+          value={tablica}
+          onChange={(e) => setTablica(ocistiTablicu(e.target.value))}
+          placeholder="npr. BG123AB"
+          style={{ width: '100%', padding: 8, marginTop: 4 }}
+          required
+        />
       </div>
 
       <div style={{ marginBottom: 10 }}>

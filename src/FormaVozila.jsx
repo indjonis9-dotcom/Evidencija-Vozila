@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
+import { ocistiTablicu } from './tablicaHelper'
 
-export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi }) {
+export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano, onOtkazi }) {
   const [tablica, setTablica] = useState('')
   const [firmaId, setFirmaId] = useState('')
   const [tipVozila, setTipVozila] = useState('')
@@ -15,21 +16,19 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
     e.preventDefault()
     setGreska(null)
 
-    if (!tablica.trim()) { setGreska('Tablica je obavezna.'); return }
+    const tablicaUpper = ocistiTablicu(tablica)
+
+    if (!tablicaUpper) { setGreska('Tablica je obavezna.'); return }
     if (!tipVozila) { setGreska('Tip vozila je obavezan.'); return }
 
     setCuvam(true)
 
-    const tablicaUpper = tablica.trim().toUpperCase()
-
-    // 1. Proveri da li vozilo postoji u bazi vozila
     const { data: postojeceVozilo } = await supabase
       .from('vozila')
       .select('id')
       .eq('tablica', tablicaUpper)
       .maybeSingle()
 
-    // 2. Ako ne postoji — dodaj ga u bazu vozila
     if (!postojeceVozilo) {
       const { error: errVozilo } = await supabase.from('vozila').insert({
         tablica: tablicaUpper,
@@ -44,7 +43,6 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
       }
     }
 
-    // 3. Upiši u evidenciju (popis)
     const { error } = await supabase.from('evidencija').insert({
       smena_id: smenaId || null,
       portir_id: portirId || null,
@@ -52,7 +50,7 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
       firma_id: firmaId || null,
       tip_vozila: tipVozila,
       kategorija: kategorija,
-      tip_unosa: 'popis',
+      tip_unosa: tipUnosa,
       napomena: napomena.trim() || null,
     })
 
@@ -71,14 +69,24 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
     onSacuvano()
   }
 
+  const boja = tipUnosa === 'ulaz' ? '#16a34a' : '#dc2626'
+  const naslov = tipUnosa === 'ulaz' ? 'Ulaz vozila' : 'Izlaz vozila'
+
   return (
-    <form onSubmit={handleSacuvaj} style={{ marginTop: 20, padding: 20, border: '1px solid #ddd', borderRadius: 8 }}>
-      <h3>Novo vozilo (popis)</h3>
+    <form onSubmit={handleSacuvaj} style={{ marginTop: 20, padding: 20, border: `2px solid ${boja}`, borderRadius: 8 }}>
+      <h3 style={{ color: boja }}>{naslov}</h3>
       {greska && <p style={{ color: 'red' }}>{greska}</p>}
 
       <div style={{ marginBottom: 10 }}>
         <label>Tablica *</label>
-        <input type="text" value={tablica} onChange={(e) => setTablica(e.target.value)} placeholder="npr. BG123AB" style={{ width: '100%', padding: 8, marginTop: 4 }} required />
+        <input
+          type="text"
+          value={tablica}
+          onChange={(e) => setTablica(ocistiTablicu(e.target.value))}
+          placeholder="npr. BG123AB"
+          style={{ width: '100%', padding: 8, marginTop: 4 }}
+          required
+        />
       </div>
 
       <div style={{ marginBottom: 10 }}>
@@ -113,8 +121,8 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
       </div>
 
       <div style={{ display: 'flex', gap: 10 }}>
-        <button type="submit" disabled={cuvam} style={{ padding: '10px 20px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-          {cuvam ? 'Čuvam...' : 'Sačuvaj'}
+        <button type="submit" disabled={cuvam} style={{ padding: '10px 20px', backgroundColor: boja, color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+          {cuvam ? 'Čuvam...' : `Sačuvaj ${tipUnosa}`}
         </button>
         <button type="button" onClick={onOtkazi} style={{ padding: '10px 20px' }}>Otkaži</button>
       </div>
