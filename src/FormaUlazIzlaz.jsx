@@ -3,6 +3,7 @@ import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
 import { ocistiTablicu } from './tablicaHelper'
 import { useAutomatskoPopunjavanje } from './useAutomatskoPopunjavanje'
+import SkenerTablice from './SkenerTablice'
 
 export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano, onOtkazi }) {
   const [tablica, setTablica] = useState('')
@@ -82,14 +83,17 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
 
       <div style={{ marginBottom: 10 }}>
         <label>Tablica *</label>
-        <input
-          type="text"
-          value={tablica}
-          onChange={(e) => setTablica(ocistiTablicu(e.target.value))}
-          placeholder="npr. BG123AB"
-          style={{ width: '100%', padding: 8, marginTop: 4 }}
-          required
-        />
+        <div style={{ display: 'flex', gap: 8, marginTop: 4, alignItems: 'flex-start' }}>
+          <input
+            type="text"
+            value={tablica}
+            onChange={(e) => setTablica(ocistiTablicu(e.target.value))}
+            placeholder="npr. BG123AB"
+            style={{ flex: 1, padding: 8 }}
+            required
+          />
+          <SkenerTablice onSkenirano={(procitana) => setTablica(procitana)} />
+        </div>
       </div>
 
       <div style={{ marginBottom: 10 }}>
