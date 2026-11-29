@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
 import { ocistiTablicu } from './tablicaHelper'
+import { useAutomatskoPopunjavanje } from './useAutomatskoPopunjavanje'
 
-export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano, onOtkazi }) {
+export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi }) {
   const [tablica, setTablica] = useState('')
   const [firmaId, setFirmaId] = useState('')
   const [tipVozila, setTipVozila] = useState('')
@@ -11,6 +12,8 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
   const [napomena, setNapomena] = useState('')
   const [greska, setGreska] = useState(null)
   const [cuvam, setCuvam] = useState(false)
+
+  useAutomatskoPopunjavanje(tablica, setFirmaId, setTipVozila, setKategorija)
 
   const handleSacuvaj = async (e) => {
     e.preventDefault()
@@ -50,7 +53,7 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
       firma_id: firmaId || null,
       tip_vozila: tipVozila,
       kategorija: kategorija,
-      tip_unosa: tipUnosa,
+      tip_unosa: 'popis',
       napomena: napomena.trim() || null,
     })
 
@@ -69,12 +72,9 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
     onSacuvano()
   }
 
-  const boja = tipUnosa === 'ulaz' ? '#16a34a' : '#dc2626'
-  const naslov = tipUnosa === 'ulaz' ? 'Ulaz vozila' : 'Izlaz vozila'
-
   return (
-    <form onSubmit={handleSacuvaj} style={{ marginTop: 20, padding: 20, border: `2px solid ${boja}`, borderRadius: 8 }}>
-      <h3 style={{ color: boja }}>{naslov}</h3>
+    <form onSubmit={handleSacuvaj} style={{ marginTop: 20, padding: 20, border: '1px solid #ddd', borderRadius: 8 }}>
+      <h3>Novo vozilo (popis)</h3>
       {greska && <p style={{ color: 'red' }}>{greska}</p>}
 
       <div style={{ marginBottom: 10 }}>
@@ -121,8 +121,8 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
       </div>
 
       <div style={{ display: 'flex', gap: 10 }}>
-        <button type="submit" disabled={cuvam} style={{ padding: '10px 20px', backgroundColor: boja, color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-          {cuvam ? 'Čuvam...' : `Sačuvaj ${tipUnosa}`}
+        <button type="submit" disabled={cuvam} style={{ padding: '10px 20px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+          {cuvam ? 'Čuvam...' : 'Sačuvaj'}
         </button>
         <button type="button" onClick={onOtkazi} style={{ padding: '10px 20px' }}>Otkaži</button>
       </div>

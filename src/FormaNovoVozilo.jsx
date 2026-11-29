@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
 import { ocistiTablicu } from './tablicaHelper'
+import { useAutomatskoPopunjavanje } from './useAutomatskoPopunjavanje'
 
 export default function FormaNovoVozilo({ onSacuvano, onOtkazi }) {
   const [tablica, setTablica] = useState('')
@@ -11,6 +12,8 @@ export default function FormaNovoVozilo({ onSacuvano, onOtkazi }) {
   const [napomena, setNapomena] = useState('')
   const [greska, setGreska] = useState(null)
   const [cuvam, setCuvam] = useState(false)
+
+  useAutomatskoPopunjavanje(tablica, setFirmaId, setTipVozila, setKategorija)
 
   const handleSacuvaj = async (e) => {
     e.preventDefault()

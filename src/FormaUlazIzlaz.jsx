@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
+import { ocistiTablicu } from './tablicaHelper'
+import { useAutomatskoPopunjavanje } from './useAutomatskoPopunjavanje'
 
 export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano, onOtkazi }) {
   const [tablica, setTablica] = useState('')
@@ -11,24 +13,25 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
   const [greska, setGreska] = useState(null)
   const [cuvam, setCuvam] = useState(false)
 
+  useAutomatskoPopunjavanje(tablica, setFirmaId, setTipVozila, setKategorija)
+
   const handleSacuvaj = async (e) => {
     e.preventDefault()
     setGreska(null)
 
-    if (!tablica.trim()) { setGreska('Tablica je obavezna.'); return }
+    const tablicaUpper = ocistiTablicu(tablica)
+
+    if (!tablicaUpper) { setGreska('Tablica je obavezna.'); return }
     if (!tipVozila) { setGreska('Tip vozila je obavezan.'); return }
 
     setCuvam(true)
-    const tablicaUpper = tablica.trim().toUpperCase()
 
-    // 1. Proveri da li vozilo postoji u bazi
     const { data: postojeceVozilo } = await supabase
       .from('vozila')
       .select('id')
       .eq('tablica', tablicaUpper)
       .maybeSingle()
 
-    // 2. Ako ne postoji — dodaj u bazu
     if (!postojeceVozilo) {
       const { error: errVozilo } = await supabase.from('vozila').insert({
         tablica: tablicaUpper,
@@ -43,7 +46,6 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
       }
     }
 
-    // 3. Upiši u evidenciju
     const { error } = await supabase.from('evidencija').insert({
       smena_id: smenaId || null,
       portir_id: portirId || null,
@@ -80,7 +82,14 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
 
       <div style={{ marginBottom: 10 }}>
         <label>Tablica *</label>
-        <input type="text" value={tablica} onChange={(e) => setTablica(e.target.value)} placeholder="npr. BG123AB" style={{ width: '100%', padding: 8, marginTop: 4 }} required />
+        <input
+          type="text"
+          value={tablica}
+          onChange={(e) => setTablica(ocistiTablicu(e.target.value))}
+          placeholder="npr. BG123AB"
+          style={{ width: '100%', padding: 8, marginTop: 4 }}
+          required
+        />
       </div>
 
       <div style={{ marginBottom: 10 }}>
