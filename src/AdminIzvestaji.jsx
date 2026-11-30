@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from './supabaseClient'
+import PretragaFirmi from './PretragaFirmi'
 
 export default function AdminIzvestaji() {
   const [tab, setTab] = useState('dnevni')
@@ -42,6 +43,7 @@ function DnevniIzvestaj() {
   const [greska, setGreska] = useState(null)
   const [ucitavam, setUcitavam] = useState(false)
   const [filterTip, setFilterTip] = useState('svi')
+  const [filterFirma, setFilterFirma] = useState('')
 
   const handleUcitaj = async () => {
     setGreska(null)
@@ -59,6 +61,7 @@ function DnevniIzvestaj() {
         .order('vreme', { ascending: true })
 
       if (filterTip !== 'svi') query = query.eq('tip_unosa', filterTip)
+      if (filterFirma) query = query.eq('firma_id', filterFirma)
 
       const { data, error } = await query
       if (error) throw error
@@ -84,6 +87,13 @@ function DnevniIzvestaj() {
         <button onClick={handleUcitaj} disabled={ucitavam} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
           {ucitavam ? 'Učitavam...' : 'Prikaži'}
         </button>
+      </div>
+
+      <div style={{ marginBottom: 20 }}>
+        <label><strong>Firma (opciono):</strong></label>
+        <div style={{ marginTop: 4 }}>
+          <PretragaFirmi vrednost={filterFirma} onPromena={setFilterFirma} placeholder="Sve firme — ili ukucaj naziv..." />
+        </div>
       </div>
 
       {greska && <p style={{ color: 'red' }}>{greska}</p>}
@@ -130,6 +140,7 @@ function FirmeIzvestaj() {
   const [podaci, setPodaci] = useState([])
   const [greska, setGreska] = useState(null)
   const [ucitavam, setUcitavam] = useState(false)
+  const [filterFirma, setFilterFirma] = useState('')
 
   const handleUcitaj = async () => {
     setGreska(null)
@@ -140,7 +151,10 @@ function FirmeIzvestaj() {
       const pocetak = new Date(godina, m - 1, 1).toISOString()
       const kraj = new Date(godina, m, 1).toISOString()
 
-      const { data: firme, error: errF } = await supabase.from('firme').select('id, naziv, kategorija, broj_mesta').order('naziv')
+      let firmeQuery = supabase.from('firme').select('id, naziv, kategorija, broj_mesta').order('naziv')
+      if (filterFirma) firmeQuery = firmeQuery.eq('id', filterFirma)
+
+      const { data: firme, error: errF } = await firmeQuery
       if (errF) throw errF
 
       const { data: evidencija, error: errE } = await supabase
@@ -187,6 +201,13 @@ function FirmeIzvestaj() {
         <button onClick={handleUcitaj} disabled={ucitavam} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
           {ucitavam ? 'Učitavam...' : 'Prikaži'}
         </button>
+      </div>
+
+      <div style={{ marginBottom: 20 }}>
+        <label><strong>Firma (opciono):</strong></label>
+        <div style={{ marginTop: 4 }}>
+          <PretragaFirmi vrednost={filterFirma} onPromena={setFilterFirma} placeholder="Sve firme — ili ukucaj naziv..." />
+        </div>
       </div>
 
       {greska && <p style={{ color: 'red' }}>{greska}</p>}
@@ -240,6 +261,7 @@ function VozilaIzvestaj() {
   const [greska, setGreska] = useState(null)
   const [ucitavam, setUcitavam] = useState(false)
   const [pretraga, setPretraga] = useState('')
+  const [filterFirma, setFilterFirma] = useState('')
 
   const handleUcitaj = async () => {
     setGreska(null)
@@ -249,12 +271,16 @@ function VozilaIzvestaj() {
       const pocetak = `${odDatuma}T00:00:00`
       const kraj = new Date(new Date(doDatuma).getTime() + 24 * 60 * 60 * 1000).toISOString()
 
-      const { data, error } = await supabase
+      let query = supabase
         .from('evidencija')
         .select('tablica, tip_vozila, firma_id, vreme, firme(naziv)')
         .gte('vreme', pocetak)
         .lt('vreme', kraj)
         .order('vreme', { ascending: false })
+
+      if (filterFirma) query = query.eq('firma_id', filterFirma)
+
+      const { data, error } = await query
       if (error) throw error
 
       const mapa = {}
@@ -295,6 +321,13 @@ function VozilaIzvestaj() {
         <button onClick={handleUcitaj} disabled={ucitavam} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
           {ucitavam ? 'Učitavam...' : 'Prikaži'}
         </button>
+      </div>
+
+      <div style={{ marginBottom: 20 }}>
+        <label><strong>Firma (opciono):</strong></label>
+        <div style={{ marginTop: 4 }}>
+          <PretragaFirmi vrednost={filterFirma} onPromena={setFilterFirma} placeholder="Sve firme — ili ukucaj naziv..." />
+        </div>
       </div>
 
       {podaci.length > 0 && (
