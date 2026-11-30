@@ -1,5 +1,17 @@
 import { supabase } from './supabaseClient'
 
+// Nađi korisnika po auth_id
+export async function nadjiKorisnika(authId) {
+  const { data, error } = await supabase
+    .from('korisnici')
+    .select('id, ime, uloga')
+    .eq('auth_id', authId)
+    .maybeSingle()
+
+  if (error) throw error
+  return data
+}
+
 // Odredi koja je smena aktivna na osnovu trenutnog vremena
 export function odrediAktivnuSmenu() {
   const sada = new Date()
