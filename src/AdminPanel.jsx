@@ -1,3 +1,4 @@
+import AdminIzvestaji from './AdminIzvestaji'
 import { useState } from 'react'
 import AdminSmene from './AdminSmene'
 import AdminFirme from './AdminFirme'
@@ -40,11 +41,18 @@ export default function AdminPanel({ onZatvori }) {
           👤 Korisnici
         </button>
       </div>
+<button
+  onClick={() => setSekcija('izvestaji')}
+  style={{ padding: '10px 20px', backgroundColor: sekcija === 'izvestaji' ? '#2563eb' : '#eee', color: sekcija === 'izvestaji' ? 'white' : 'black', border: 'none', borderRadius: 6, cursor: 'pointer' }}
+>
+  📊 Izveštaji
+</button>
 
       {sekcija === 'smene' && <AdminSmene />}
       {sekcija === 'firme' && <AdminFirme />}
       {sekcija === 'vozila' && <AdminVozila />}
       {sekcija === 'korisnici' && <AdminKorisnici />}
+      {sekcija === 'izvestaji' && <AdminIzvestaji />}
     </div>
   )
 }
