@@ -6,19 +6,19 @@ export default function SkenerTablice({ onSkenirano }) {
   const [otvoreno, setOtvoreno] = useState(false)
   const [status, setStatus] = useState('Pokrećem kameru...')
   const [procitanoUživo, setProcitanoUživo] = useState('')
-  const [predlog, setPredlog] = useState(null) // fallback predlog
+  const [predlog, setPredlog] = useState(null)
   const [cekanje, setCekanje] = useState(false)
+  const [lampaUkljucena, setLampaUkljucena] = useState(false)
+  const [lampaPodrzana, setLampaPodrzana] = useState(false)
 
   const videoRef = useRef(null)
   const streamRef = useRef(null)
   const workerRef = useRef(null)
   const aktivanRef = useRef(false)
-  const startTimeRef = useRef(null)
+  const trackRef = useRef(null)
   const audioRef = useRef(null)
 
-  // Pripremi zvuk (kratak beep)
   useEffect(() => {
-    // Kreiramo beep preko Web Audio API (bez spoljnog fajla)
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext
       if (AudioContext) {
@@ -31,9 +31,7 @@ export default function SkenerTablice({ onSkenirano }) {
         gain.gain.value = 0.1
         audioRef.current = { ctx, osc, gain }
       }
-    } catch (e) {
-      // ignore
-    }
+    } catch (e) {}
   }, [])
 
   const pustiZvuk = () => {
@@ -42,21 +40,31 @@ export default function SkenerTablice({ onSkenirano }) {
       if (!a) return
       a.osc.start()
       a.osc.stop(a.ctx.currentTime + 0.15)
+    } catch (e) {}
+  }
+
+  // Uključi/isključi lampu
+  const toggleLampa = async () => {
+    if (!trackRef.current) return
+    try {
+      const novoStanje = !lampaUkljucena
+      await trackRef.current.applyConstraints({
+        advanced: [{ torch: novoStanje }]
+      })
+      setLampaUkljucena(novoStanje)
     } catch (e) {
-      // ignore
+      console.log('Lampa greška:', e)
+      setStatus('Lampa nije dostupna na ovom uređaju.')
     }
   }
 
-  // Pokretanje kamere i Tesseract radnika kada se otvori skener
   useEffect(() => {
     if (!otvoreno) return
 
     aktivanRef.current = true
-    startTimeRef.current = Date.now()
     let intervalId = null
     let timeoutId = null
 
-    // Ako 12 sekundi nema rezultata — predloži ručni unos
     timeoutId = setTimeout(() => {
       if (aktivanRef.current) {
         setCekanje(true)
@@ -82,6 +90,17 @@ export default function SkenerTablice({ onSkenirano }) {
         }
 
         streamRef.current = stream
+
+        // Provera da li lampa (torch) postoji
+        const track = stream.getVideoTracks()[0]
+        trackRef.current = track
+        if (track) {
+          const capabilities = track.getCapabilities ? track.getCapabilities() : {}
+          if (capabilities.torch) {
+            setLampaPodrzana(true)
+          }
+        }
+
         if (videoRef.current) {
           videoRef.current.srcObject = stream
           await videoRef.current.play()
@@ -125,16 +144,13 @@ export default function SkenerTablice({ onSkenirano }) {
               return
             }
 
-            // Fallback: ako regex ne nađe, ali ima 7-8 znakova — predloži
             if (!tablica && cisto.length >= 7 && cisto.length <= 9 && aktivanRef.current) {
-              // Proveri da li već imamo predlog — da ne prikazujemo stalno isto
               if (cisto !== predlog) {
                 setPredlog(cisto)
                 setStatus(`Možda: ${cisto}? Klikni "Potvrdi" ili nastavi da tražiš.`)
               }
             }
           } catch (e) {
-            // Ignoriši pojedinačne greške frejma
           } finally {
             obradaUToku = false
           }
@@ -165,6 +181,9 @@ export default function SkenerTablice({ onSkenirano }) {
       workerRef.current.terminate()
       workerRef.current = null
     }
+    trackRef.current = null
+    setLampaUkljucena(false)
+    setLampaPodrzana(false)
   }
 
   const zatvoriSkener = () => {
@@ -185,7 +204,6 @@ export default function SkenerTablice({ onSkenirano }) {
 
   const handleRucno = () => {
     zatvoriSkener()
-    // onSkenirano ne zovemo — samo zatvaramo, portir nastavlja ručno
   }
 
   const iseciOkvirIzVidea = (video) => {
@@ -214,13 +232,11 @@ export default function SkenerTablice({ onSkenirano }) {
       .toUpperCase()
       .replace(/[^A-ZČĆŽŠĐ0-9]/g, '')
 
-    // Prvo probaj stroži format: 2 slova + 3 broja + 2 slova
     const format3 = /[A-ZČĆŽŠĐ]{2}[0-9]{3}[A-ZČĆŽŠĐ]{2}/
     const pogodak3 = cistTekst.match(format3)
     if (pogodak3) return ocistiTablicu(pogodak3[0])
 
-    // Zatim format: 2 slova + 4 broja + 2 slova
-    const format4 = /[A-ZČĆŽŠĐ]{2}[0-9]{4}[A-ZČĆŽŠĐ]{2}/
+    const format4 = /[A-ZČĆŽŠĐ]{2}[0-9]{4}[A-ZĆĆŽŠĐ]{2}/
     const pogodak4 = cistTekst.match(format4)
     if (pogodak4) return ocistiTablicu(pogodak4[0])
 
@@ -323,6 +339,34 @@ export default function SkenerTablice({ onSkenirano }) {
                 Smesti tablicu unutar zelenog okvira
               </span>
             </div>
+
+            {/* Dugme za lampu (torch) — vidljivo samo ako je podržano */}
+            {lampaPodrzana && (
+              <button
+                type="button"
+                onClick={toggleLampa}
+                style={{
+                  position: 'absolute',
+                  bottom: 20,
+                  right: 20,
+                  width: 56,
+                  height: 56,
+                  borderRadius: '50%',
+                  backgroundColor: lampaUkljucena ? '#fbbf24' : 'rgba(0,0,0,0.6)',
+                  color: lampaUkljucena ? 'black' : 'white',
+                  border: '2px solid white',
+                  fontSize: 24,
+                  cursor: 'pointer',
+                  zIndex: 3,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+                title={lampaUkljucena ? 'Isključi lampu' : 'Uključi lampu'}
+              >
+                {lampaUkljucena ? '🔦' : '🔦'}
+              </button>
+            )}
           </div>
 
           <div style={{
