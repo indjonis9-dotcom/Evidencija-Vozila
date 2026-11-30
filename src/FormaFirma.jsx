@@ -3,6 +3,9 @@ import { supabase } from './supabaseClient'
 
 export default function FormaFirma({ onSacuvano, onOtkazi }) {
   const [naziv, setNaziv] = useState('')
+  const [kategorija, setKategorija] = useState('mesecni')
+  const [brojMesta, setBrojMesta] = useState('')
+  const [napomena, setNapomena] = useState('')
   const [greska, setGreska] = useState(null)
   const [cuvam, setCuvam] = useState(false)
 
@@ -10,49 +13,41 @@ export default function FormaFirma({ onSacuvano, onOtkazi }) {
     e.preventDefault()
     setGreska(null)
 
-    const cistNaziv = naziv.trim()
-    if (!cistNaziv) {
+    if (!naziv.trim()) {
       setGreska('Naziv firme je obavezan.')
       return
     }
 
     setCuvam(true)
 
-    // Provera da li firma sa tim nazivom već postoji
-    const { data: postojeca } = await supabase
-      .from('firme')
-      .select('id')
-      .ilike('naziv', cistNaziv)
-      .maybeSingle()
-
-    if (postojeca) {
-      setCuvam(false)
-      setGreska('Firma sa ovim nazivom već postoji u bazi.')
-      return
-    }
-
     const { error } = await supabase.from('firme').insert({
-      naziv: cistNaziv,
+      naziv: naziv.trim(),
+      kategorija: kategorija,
+      broj_mesta: brojMesta ? parseInt(brojMesta) : null,
+      napomena: napomena.trim() || null,
       aktivan: true,
     })
 
     setCuvam(false)
 
     if (error) {
-      setGreska('Greška pri dodavanju firme: ' + error.message)
+      setGreska(error.message)
       return
     }
 
     setNaziv('')
+    setKategorija('mesecni')
+    setBrojMesta('')
+    setNapomena('')
     onSacuvano()
   }
 
   return (
-    <form onSubmit={handleSacuvaj} style={{ marginTop: 20, padding: 20, border: '1px solid #ddd', borderRadius: 8 }}>
+    <form onSubmit={handleSacuvaj} style={{ marginTop: 20, padding: 20, border: '2px solid #2563eb', borderRadius: 8, backgroundColor: '#f0f7ff' }}>
       <h3>Nova firma</h3>
       {greska && <p style={{ color: 'red' }}>{greska}</p>}
 
-      <div style={{ marginBottom: 15 }}>
+      <div style={{ marginBottom: 10 }}>
         <label>Naziv firme *</label>
         <input
           type="text"
@@ -64,17 +59,43 @@ export default function FormaFirma({ onSacuvano, onOtkazi }) {
         />
       </div>
 
+      <div style={{ marginBottom: 10 }}>
+        <label>Kategorija</label>
+        <select value={kategorija} onChange={(e) => setKategorija(e.target.value)} style={{ width: '100%', padding: 8, marginTop: 4 }}>
+          <option value="mesecni">Mesečni</option>
+          <option value="dnevni">Dnevni</option>
+          <option value="gost">Gost</option>
+          <option value="utovar_istovar">Utovar/Istovar</option>
+        </select>
+      </div>
+
+      <div style={{ marginBottom: 15 }}>
+        <label>Broj mesečnih mesta (opciono)</label>
+        <input
+          type="number"
+          value={brojMesta}
+          onChange={(e) => setBrojMesta(e.target.value)}
+          placeholder="npr. 5"
+          style={{ width: '100%', padding: 8, marginTop: 4 }}
+        />
+      </div>
+
+      <div style={{ marginBottom: 15 }}>
+        <label>Napomena</label>
+        <input
+          type="text"
+          value={napomena}
+          onChange={(e) => setNapomena(e.target.value)}
+          placeholder="opciono"
+          style={{ width: '100%', padding: 8, marginTop: 4 }}
+        />
+      </div>
+
       <div style={{ display: 'flex', gap: 10 }}>
-        <button
-          type="submit"
-          disabled={cuvam}
-          style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}
-        >
+        <button type="submit" disabled={cuvam} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
           {cuvam ? 'Čuvam...' : 'Sačuvaj firmu'}
         </button>
-        <button type="button" onClick={onOtkazi} style={{ padding: '10px 20px' }}>
-          Otkaži
-        </button>
+        <button type="button" onClick={onOtkazi} style={{ padding: '10px 20px' }}>Otkaži</button>
       </div>
     </form>
   )
