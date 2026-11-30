@@ -7,27 +7,64 @@ export default function SkenerTablice({ onSkenirano }) {
   const [status, setStatus] = useState('')
   const fileInputRef = useRef(null)
 
+  // 1. Isecanje samo središnjeg dela slike (gde portir nacilja tablicu) + pojačavanje kontrasta
   const pripremiSliku = (file) => {
     return new Promise((resolve) => {
       const img = new Image()
       img.onload = () => {
         const canvas = document.createElement('canvas')
-        const maxSirina = 1000
-        const skala = Math.min(1, maxSirina / img.width)
-        canvas.width = img.width * skala
-        canvas.height = img.height * skala
+        
+        // Uzimamo centralnih 70% širine i centralnih 30% visine slike (oblik tablice)
+        const cropWidth = img.width * 0.7
+        const cropHeight = img.height * 0.3
+        const startX = (img.width - cropWidth) / 2
+        const startY = (img.height - cropHeight) / 2
+
+        const maxSirina = 800
+        const skala = Math.min(1, maxSirina / cropWidth)
+        canvas.width = cropWidth * skala
+        canvas.height = cropHeight * skala
 
         const ctx = canvas.getContext('2d')
-        ctx.filter = 'grayscale(100%) contrast(160%)'
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-        resolve(canvas.toDataURL('image/jpeg', 0.9))
+        // Jako pojačanje kontrasta da crna slova na beloj tablici budu kristalno jasna
+        ctx.filter = 'grayscale(100%) contrast(220%) brightness(110%)'
+        ctx.drawImage(
+          img,
+          startX, startY, cropWidth, cropHeight,
+          0, 0, canvas.width, canvas.height
+        )
+        resolve(canvas.toDataURL('image/jpeg', 0.95))
       }
       img.src = URL.createObjectURL(file)
     })
   }
 
+  // 2. Pametno pronalaženje srpske tablice u tekstu (npr. NS123AB ili BG1234CD)
+  const pronadjiSrpskuTablicu = (siroviTekst) => {
+    // Očistimo sve razmake, crtice, tačke i prebacimo u velika slova
+    const cistTekst = siroviTekst
+      .toUpperCase()
+      .replace(/[^A-ZČĆŽŠĐ0-9]/g, '')
+
+    // Tražimo obrazac: 2 slova + 3 ili 4 cifre + 2 slova (standardne srpske tablice)
+    const srpskaTablicaRegex = /[A-ZČĆŽŠĐ]{2}[0-9]{3,4}[A-ZČĆŽŠĐ]{2}/
+    const pogodak = cistTekst.match(srpskaTablicaRegex)
+
+    if (pogodak) {
+      return ocistiTablicu(pogodak)
+    }
+
+    // Rezervna opcija za strane tablice ili prikolice (ako nije standardni SRB format)
+    const linije = siroviTekst
+      .split('\n')
+      .map(l => ocistiTablicu(l))
+      .filter(l => l.length >= 5 && l.length <= 9 && /[0-9]/.test(l) && /[A-Z]/.test(l))
+
+    return linije.length > 0 ? linije : null
+  }
+
   const handleSlika = async (e) => {
-    const file = e.target.files ? e.target.files[0] : null
+    const file = e.target.files ? e.target.files : null
     if (!file) return
 
     setSkeniram(true)
@@ -44,15 +81,13 @@ export default function SkenerTablice({ onSkenirano }) {
       const { data: { text } } = await worker.recognize(obradjenaSlika)
       await worker.terminate()
 
-      const linije = text.split('\n').map(l => ocistiTablicu(l)).filter(l => l.length >= 4)
-      const sortirane = linije.sort((a, b) => b.length - a.length)
-      const pronadjenaTablica = sortirane.length > 0 ? sortirane[0] : ocistiTablicu(text)
+      const tablica = pronadjiSrpskuTablicu(text)
 
-      if (pronadjenaTablica) {
-        onSkenirano(pronadjenaTablica)
+      if (tablica) {
+        onSkenirano(tablica)
         setStatus('')
       } else {
-        setStatus('Nisam uspeo da pročitam. Pokušajte ponovo bliže tablici.')
+        setStatus('Tablica nije prepoznata. Približite kameru sredini tablice.')
       }
     } catch (err) {
       console.error(err)
