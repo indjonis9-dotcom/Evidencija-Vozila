@@ -7,7 +7,7 @@ import FormaUlazIzlaz from './FormaUlazIzlaz'
 import Izvestaj from './Izvestaj'
 import Prekoracenja from './Prekoracenja'
 import AdminPanel from './AdminPanel'
-import { nadjiKorisnika, kreirajSmenu, zavrsiSmenu } from './smenaHelper'
+import { nadjiKorisnika, nadjiIliKreirajSmenu, zavrsiSmenu } from './smenaHelper'
 
 export default function Pocetni({ session, onOdjava }) {
   const [mod, setMod] = useState(null)
@@ -68,7 +68,7 @@ export default function Pocetni({ session, onOdjava }) {
     setUcitavam(true)
     try {
       if (!korisnik) throw new Error('Korisnik nije pronađen u tabeli korisnici.')
-      const novaSmena = await kreirajSmenu(korisnik.id)
+      const novaSmena = await nadjiIliKreirajSmenu(korisnik.id)
       setSmena(novaSmena)
       await ucitajPodatke(novaSmena.id)
     } catch (e) {
@@ -195,6 +195,7 @@ export default function Pocetni({ session, onOdjava }) {
 
           <p style={{ color: '#666', fontSize: 14 }}>
             Smena počela: {new Date(smena.vreme_pocetka).toLocaleString('sr-RS')}
+            {smena.tip_smene && <span> — <strong>{smena.tip_smene === 'dnevna' ? '☀️ Dnevna' : '🌙 Noćna'}</strong></span>}
           </p>
 
           {!mod && (
