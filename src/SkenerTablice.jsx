@@ -6,18 +6,63 @@ export default function SkenerTablice({ onSkenirano }) {
   const [otvoreno, setOtvoreno] = useState(false)
   const [status, setStatus] = useState('Pokrećem kameru...')
   const [procitanoUživo, setProcitanoUživo] = useState('')
+  const [predlog, setPredlog] = useState(null) // fallback predlog
+  const [cekanje, setCekanje] = useState(false)
 
   const videoRef = useRef(null)
   const streamRef = useRef(null)
   const workerRef = useRef(null)
   const aktivanRef = useRef(false)
+  const startTimeRef = useRef(null)
+  const audioRef = useRef(null)
+
+  // Pripremi zvuk (kratak beep)
+  useEffect(() => {
+    // Kreiramo beep preko Web Audio API (bez spoljnog fajla)
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext
+      if (AudioContext) {
+        const ctx = new AudioContext()
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.frequency.value = 880
+        gain.gain.value = 0.1
+        audioRef.current = { ctx, osc, gain }
+      }
+    } catch (e) {
+      // ignore
+    }
+  }, [])
+
+  const pustiZvuk = () => {
+    try {
+      const a = audioRef.current
+      if (!a) return
+      a.osc.start()
+      a.osc.stop(a.ctx.currentTime + 0.15)
+    } catch (e) {
+      // ignore
+    }
+  }
 
   // Pokretanje kamere i Tesseract radnika kada se otvori skener
   useEffect(() => {
     if (!otvoreno) return
 
     aktivanRef.current = true
+    startTimeRef.current = Date.now()
     let intervalId = null
+    let timeoutId = null
+
+    // Ako 12 sekundi nema rezultata — predloži ručni unos
+    timeoutId = setTimeout(() => {
+      if (aktivanRef.current) {
+        setCekanje(true)
+        setStatus('Nije prepoznato — probajte iz blizine ili unesite ručno.')
+      }
+    }, 12000)
 
     async function pokreniSve() {
       try {
@@ -52,7 +97,6 @@ export default function SkenerTablice({ onSkenirano }) {
 
         setStatus('Uperi okvir tačno na tablicu')
 
-        // Skeniraj frejm iz kamere na svakih 900ms
         let obradaUToku = false
         intervalId = setInterval(async () => {
           if (!aktivanRef.current || obradaUToku || !videoRef.current || !workerRef.current) return
@@ -74,16 +118,27 @@ export default function SkenerTablice({ onSkenirano }) {
 
             const tablica = pronadjiSrpskuTablicu(text)
             if (tablica && aktivanRef.current) {
-              // Uspešno prepoznato! Zatvaramo kameru i upisujemo rezultat
+              pustiZvuk()
+              clearTimeout(timeoutId)
               zatvoriSkener()
               onSkenirano(tablica)
+              return
+            }
+
+            // Fallback: ako regex ne nađe, ali ima 7-8 znakova — predloži
+            if (!tablica && cisto.length >= 7 && cisto.length <= 9 && aktivanRef.current) {
+              // Proveri da li već imamo predlog — da ne prikazujemo stalno isto
+              if (cisto !== predlog) {
+                setPredlog(cisto)
+                setStatus(`Možda: ${cisto}? Klikni "Potvrdi" ili nastavi da tražiš.`)
+              }
             }
           } catch (e) {
             // Ignoriši pojedinačne greške frejma
           } finally {
             obradaUToku = false
           }
-        }, 900)
+        }, 1200)
 
       } catch (err) {
         console.error(err)
@@ -95,6 +150,7 @@ export default function SkenerTablice({ onSkenirano }) {
 
     return () => {
       if (intervalId) clearInterval(intervalId)
+      if (timeoutId) clearTimeout(timeoutId)
       zaustaviResurse()
     }
   }, [otvoreno])
@@ -115,15 +171,28 @@ export default function SkenerTablice({ onSkenirano }) {
     zaustaviResurse()
     setOtvoreno(false)
     setProcitanoUživo('')
+    setPredlog(null)
+    setCekanje(false)
   }
 
-  // Iseca tačno onaj deo slike koji portir vidi unutar zelenog okvira na ekranu
+  const handlePotvrdiPredlog = () => {
+    if (predlog) {
+      pustiZvuk()
+      zatvoriSkener()
+      onSkenirano(ocistiTablicu(predlog))
+    }
+  }
+
+  const handleRucno = () => {
+    zatvoriSkener()
+    // onSkenirano ne zovemo — samo zatvaramo, portir nastavlja ručno
+  }
+
   const iseciOkvirIzVidea = (video) => {
     const vw = video.videoWidth
     const vh = video.videoHeight
     if (!vw || !vh) return null
 
-    // Okvir zauzima srednjih 75% širine i 22% visine videa
     const cropW = vw * 0.75
     const cropH = vh * 0.22
     const startX = (vw - cropW) / 2
@@ -140,18 +209,21 @@ export default function SkenerTablice({ onSkenirano }) {
     return canvas.toDataURL('image/jpeg', 0.9)
   }
 
-  // Traži obrazac srpske tablice (npr. NS123AB ili BG1234CD)
   const pronadjiSrpskuTablicu = (siroviTekst) => {
     const cistTekst = siroviTekst
       .toUpperCase()
       .replace(/[^A-ZČĆŽŠĐ0-9]/g, '')
 
-    const srpskaTablicaRegex = /[A-ZČĆŽŠĐ]{2}[0-9]{3,4}[A-ZČĆŽŠĐ]{2}/
-    const pogodak = cistTekst.match(srpskaTablicaRegex)
+    // Prvo probaj stroži format: 2 slova + 3 broja + 2 slova
+    const format3 = /[A-ZČĆŽŠĐ]{2}[0-9]{3}[A-ZČĆŽŠĐ]{2}/
+    const pogodak3 = cistTekst.match(format3)
+    if (pogodak3) return ocistiTablicu(pogodak3[0])
 
-    if (pogodak) {
-      return ocistiTablicu(pogodak[0])
-    }
+    // Zatim format: 2 slova + 4 broja + 2 slova
+    const format4 = /[A-ZČĆŽŠĐ]{2}[0-9]{4}[A-ZČĆŽŠĐ]{2}/
+    const pogodak4 = cistTekst.match(format4)
+    if (pogodak4) return ocistiTablicu(pogodak4[0])
+
     return null
   }
 
@@ -190,7 +262,6 @@ export default function SkenerTablice({ onSkenirano }) {
           flexDirection: 'column',
           justifyContent: 'space-between'
         }}>
-          {/* Gornja traka sa statusom i dugmetom za zatvaranje */}
           <div style={{
             padding: '16px 20px',
             backgroundColor: 'rgba(0,0,0,0.75)',
@@ -200,7 +271,7 @@ export default function SkenerTablice({ onSkenirano }) {
             alignItems: 'center',
             zIndex: 2
           }}>
-            <span style={{ fontSize: 15, fontWeight: 'bold' }}>{status}</span>
+            <span style={{ fontSize: 14, fontWeight: 'bold' }}>{status}</span>
             <button
               type="button"
               onClick={zatvoriSkener}
@@ -219,7 +290,6 @@ export default function SkenerTablice({ onSkenirano }) {
             </button>
           </div>
 
-          {/* Video uživo + zeleni okvir za ciljanje u sredini */}
           <div style={{ position: 'relative', flex: 1, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <video
               ref={videoRef}
@@ -228,7 +298,6 @@ export default function SkenerTablice({ onSkenirano }) {
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
 
-            {/* Okvir za tablicu */}
             <div style={{
               position: 'absolute',
               width: '78%',
@@ -256,7 +325,6 @@ export default function SkenerTablice({ onSkenirano }) {
             </div>
           </div>
 
-          {/* Donja traka koja prikazuje šta skener trenutno vidi uživo */}
           <div style={{
             padding: 16,
             backgroundColor: 'rgba(0,0,0,0.85)',
@@ -265,7 +333,33 @@ export default function SkenerTablice({ onSkenirano }) {
             fontSize: 14,
             zIndex: 2
           }}>
-            {procitanoUživo ? (
+            {cekanje ? (
+              <div>
+                <p style={{ margin: '0 0 10px 0', color: '#fbbf24' }}>
+                  Nije prepoznato. Probajte iz blizine ili unesite ručno.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleRucno}
+                  style={{ padding: '8px 16px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}
+                >
+                  Unesi ručno
+                </button>
+              </div>
+            ) : predlog ? (
+              <div>
+                <p style={{ margin: '0 0 10px 0' }}>
+                  Vidim: <strong style={{ color: 'white', letterSpacing: 1 }}>{predlog}</strong>
+                </p>
+                <button
+                  type="button"
+                  onClick={handlePotvrdiPredlog}
+                  style={{ padding: '8px 16px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer', fontWeight: 'bold' }}
+                >
+                  ✓ Potvrdi
+                </button>
+              </div>
+            ) : procitanoUživo ? (
               <span>Vidim: <strong style={{ color: 'white', letterSpacing: 1 }}>{procitanoUživo}</strong></span>
             ) : (
               <span>Tražim slova i brojeve...</span>
