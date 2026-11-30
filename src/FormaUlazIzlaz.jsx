@@ -14,7 +14,7 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
   const [greska, setGreska] = useState(null)
   const [cuvam, setCuvam] = useState(false)
 
-  useAutomatskoPopunjavanje(tablica, setFirmaId, setTipVozila, setKategorija)
+  useAutomatskoPopunjavanje(ocistiTablicu(tablica), setFirmaId, setTipVozila, setKategorija)
 
   const handleSacuvaj = async (e) => {
     e.preventDefault()
@@ -87,9 +87,10 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
           <input
             type="text"
             value={tablica}
-            onChange={(e) => setTablica(ocistiTablicu(e.target.value))}
+            onChange={(e) => setTablica(e.target.value)}
+            onBlur={() => setTablica(ocistiTablicu(tablica))}
             placeholder="npr. BG123AB"
-            style={{ flex: 1, padding: 8 }}
+            style={{ flex: 1, padding: 8, textTransform: 'uppercase' }}
             required
           />
           <SkenerTablice onSkenirano={(procitana) => setTablica(procitana)} />

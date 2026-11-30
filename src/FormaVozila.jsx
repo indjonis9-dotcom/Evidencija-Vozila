@@ -3,7 +3,7 @@ import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
 import { ocistiTablicu } from './tablicaHelper'
 import { useAutomatskoPopunjavanje } from './useAutomatskoPopunjavanje'
-import SkenerTablice from './SkenerTablice' // <-- 1. DODATO
+import SkenerTablice from './SkenerTablice'
 
 export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi }) {
   const [tablica, setTablica] = useState('')
@@ -14,7 +14,7 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
   const [greska, setGreska] = useState(null)
   const [cuvam, setCuvam] = useState(false)
 
-  useAutomatskoPopunjavanje(tablica, setFirmaId, setTipVozila, setKategorija)
+  useAutomatskoPopunjavanje(ocistiTablicu(tablica), setFirmaId, setTipVozila, setKategorija)
 
   const handleSacuvaj = async (e) => {
     e.preventDefault()
@@ -80,14 +80,14 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
 
       <div style={{ marginBottom: 10 }}>
         <label>Tablica *</label>
-        {/* 2. DODATO: Polje i dugme za slikanje jedno pored drugog */}
         <div style={{ display: 'flex', gap: 8, marginTop: 4, alignItems: 'flex-start' }}>
           <input
             type="text"
             value={tablica}
-            onChange={(e) => setTablica(ocistiTablicu(e.target.value))}
+            onChange={(e) => setTablica(e.target.value)}
+            onBlur={() => setTablica(ocistiTablicu(tablica))}
             placeholder="npr. BG123AB"
-            style={{ flex: 1, padding: 8 }}
+            style={{ flex: 1, padding: 8, textTransform: 'uppercase' }}
             required
           />
           <SkenerTablice onSkenirano={(procitana) => setTablica(procitana)} />
