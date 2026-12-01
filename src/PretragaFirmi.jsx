@@ -6,9 +6,10 @@ export default function PretragaFirmi({ vrednost, onPromena, placeholder = 'Ukuc
   const [firme, setFirme] = useState([])
   const [prikaziListu, setPrikaziListu] = useState(false)
   const [izabranaFirma, setIzabranaFirma] = useState(null)
+  const [dodajemNovu, setDodajemNovu] = useState(false)
   const wrapperRef = useRef(null)
 
-  // Učitaj sve firme jednom (za 50+ firmi je ok)
+  // Učitaj sve firme
   useEffect(() => {
     async function ucitaj() {
       const { data, error } = await supabase
@@ -21,7 +22,7 @@ export default function PretragaFirmi({ vrednost, onPromena, placeholder = 'Ukuc
     ucitaj()
   }, [])
 
-  // Ako je vrednost promenjena spolja (npr. reset forme)
+  // Ako je vrednost promenjena spolja
   useEffect(() => {
     if (!vrednost) {
       setTekst('')
@@ -40,6 +41,7 @@ export default function PretragaFirmi({ vrednost, onPromena, placeholder = 'Ukuc
     function handleClickOutside(e) {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
         setPrikaziListu(false)
+        setDodajemNovu(false)
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
@@ -48,12 +50,13 @@ export default function PretragaFirmi({ vrednost, onPromena, placeholder = 'Ukuc
 
   const filtrirane = tekst.trim()
     ? firme.filter(f => f.naziv.toLowerCase().includes(tekst.toLowerCase()))
-    : firme.slice(0, 20) // ako je prazno, prikaži prvih 20
+    : firme.slice(0, 20)
 
   const handleIzbor = (firma) => {
     setIzabranaFirma(firma)
     setTekst(firma.naziv)
     setPrikaziListu(false)
+    setDodajemNovu(false)
     onPromena(firma.id)
   }
 
@@ -61,6 +64,45 @@ export default function PretragaFirmi({ vrednost, onPromena, placeholder = 'Ukuc
     setTekst('')
     setIzabranaFirma(null)
     onPromena('')
+    setDodajemNovu(false)
+  }
+
+  const handleDodajNovu = async () => {
+    const naziv = tekst.trim()
+    if (!naziv) return
+
+    setDodajemNovu(true)
+
+    const { data, error } = await supabase
+      .from('firme')
+      .insert({
+        naziv: naziv,
+        kategorija: 'mesecni',
+        aktivan: true,
+      })
+      .select()
+      .single()
+
+    if (error) {
+      alert('Greška pri dodavanju firme: ' + error.message)
+      setDodajemNovu(false)
+      return
+    }
+
+    // Osveži listu firmi
+    const { data: noveFirme } = await supabase
+      .from('firme')
+      .select('id, naziv')
+      .eq('aktivan', true)
+      .order('naziv')
+    if (noveFirme) setFirme(noveFirme)
+
+    // Izaberi novu firmu
+    setIzabranaFirma(data)
+    setTekst(data.naziv)
+    setPrikaziListu(false)
+    setDodajemNovu(false)
+    onPromena(data.id)
   }
 
   return (
@@ -94,7 +136,7 @@ export default function PretragaFirmi({ vrednost, onPromena, placeholder = 'Ukuc
           top: '100%',
           left: 0,
           right: 0,
-          maxHeight: 250,
+          maxHeight: 300,
           overflowY: 'auto',
           backgroundColor: 'white',
           border: '1px solid #ccc',
@@ -104,26 +146,70 @@ export default function PretragaFirmi({ vrednost, onPromena, placeholder = 'Ukuc
           marginTop: 2,
         }}>
           {filtrirane.length === 0 ? (
-            <div style={{ padding: 10, color: '#666', fontStyle: 'italic' }}>
-              Nema rezultata za "{tekst}"
+            <div style={{ padding: 10 }}>
+              <div style={{ color: '#666', fontStyle: 'italic', marginBottom: 8 }}>
+                Nema rezultata za "{tekst}"
+              </div>
+              {tekst.trim() && (
+                <button
+                  type="button"
+                  onClick={handleDodajNovu}
+                  disabled={dodajemNovu}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    backgroundColor: '#16a34a',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  {dodajemNovu ? 'Dodajem...' : `➕ Dodaj firmu "${tekst.trim()}"`}
+                </button>
+              )}
             </div>
           ) : (
-            filtrirane.map(f => (
-              <div
-                key={f.id}
-                onClick={() => handleIzbor(f)}
-                style={{
-                  padding: 10,
-                  cursor: 'pointer',
-                  backgroundColor: izabranaFirma?.id === f.id ? '#e3f2fd' : 'white',
-                  borderBottom: '1px solid #eee',
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f5f5f5'}
-                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = izabranaFirma?.id === f.id ? '#e3f2fd' : 'white'}
-              >
-                {f.naziv}
-              </div>
-            ))
+            <>
+              {filtrirane.map(f => (
+                <div
+                  key={f.id}
+                  onClick={() => handleIzbor(f)}
+                  style={{
+                    padding: 10,
+                    cursor: 'pointer',
+                    backgroundColor: izabranaFirma?.id === f.id ? '#e3f2fd' : 'white',
+                    borderBottom: '1px solid #eee',
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f5f5f5'}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = izabranaFirma?.id === f.id ? '#e3f2fd' : 'white'}
+                >
+                  {f.naziv}
+                </div>
+              ))}
+              {tekst.trim() && !filtrirane.some(f => f.naziv.toLowerCase() === tekst.toLowerCase()) && (
+                <div style={{ padding: 8, borderTop: '1px solid #eee' }}>
+                  <button
+                    type="button"
+                    onClick={handleDodajNovu}
+                    disabled={dodajemNovu}
+                    style={{
+                      width: '100%',
+                      padding: '8px 12px',
+                      backgroundColor: '#16a34a',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: 4,
+                      cursor: 'pointer',
+                      fontWeight: 'bold',
+                    }}
+                  >
+                    {dodajemNovu ? 'Dodajem...' : `➕ Dodaj novu firmu "${tekst.trim()}"`}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
