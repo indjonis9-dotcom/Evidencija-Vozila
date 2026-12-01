@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
+import EmailForma from './EmailForma'
 
 export default function AdminIzvestaji() {
   const [tab, setTab] = useState('dnevni')
@@ -9,7 +10,7 @@ export default function AdminIzvestaji() {
     <div>
       <h3>📊 Izveštaji</h3>
 
-      <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }} className="no-print">
         <button onClick={() => setTab('dnevni')} style={tabStyle(tab === 'dnevni')}>Dnevni</button>
         <button onClick={() => setTab('firme')} style={tabStyle(tab === 'firme')}>Po firmama</button>
         <button onClick={() => setTab('vozila')} style={tabStyle(tab === 'vozila')}>Po vozilima</button>
@@ -72,9 +73,18 @@ function DnevniIzvestaj() {
     setUcitavam(false)
   }
 
+  const handleStampa = () => window.print()
+
+  const pripremiTekst = () => {
+    if (unosi.length === 0) return ''
+    return unosi.map(u =>
+      `${new Date(u.vreme).toLocaleTimeString('sr-RS')} | ${u.tip_unosa} | ${u.tablica} | ${u.tip_vozila} | ${u.firme?.naziv || '-'} | ${u.korisnici?.ime || '-'}`
+    ).join('\n')
+  }
+
   return (
     <div>
-      <div style={{ marginBottom: 20, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div style={{ marginBottom: 20, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }} className="no-print">
         <label><strong>Datum:</strong></label>
         <input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} style={{ padding: 8 }} />
         <label><strong>Tip:</strong></label>
@@ -89,7 +99,7 @@ function DnevniIzvestaj() {
         </button>
       </div>
 
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: 20 }} className="no-print">
         <label><strong>Firma (opciono):</strong></label>
         <div style={{ marginTop: 4 }}>
           <PretragaFirmi vrednost={filterFirma} onPromena={setFilterFirma} placeholder="Sve firme — ili ukucaj naziv..." />
@@ -124,6 +134,17 @@ function DnevniIzvestaj() {
               ))}
             </tbody>
           </table>
+
+          <div style={{ marginTop: 20, display: 'flex', gap: 10 }} className="no-print">
+            <button onClick={handleStampa} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+              🖨️ Štampaj
+            </button>
+          </div>
+
+          <EmailForma
+            subject={`Dnevni izveštaj — ${datum}`}
+            sadrzaj={`Dnevni izveštaj za ${datum}\n\n${pripremiTekst()}`}
+          />
         </>
       )}
       {!ucitavam && unosi.length === 0 && !greska && <p style={{ color: '#666' }}>Klikni „Prikaži".</p>}
@@ -193,9 +214,18 @@ function FirmeIzvestaj() {
     setUcitavam(false)
   }
 
+  const handleStampa = () => window.print()
+
+  const pripremiTekst = () => {
+    if (podaci.length === 0) return ''
+    return podaci.map(p =>
+      `${p.naziv} | kat: ${p.kategorija} | mesta: ${p.broj_mesta || '-'} | popis: ${p.popis} | jedinstv: ${p.jedinstvene} | mesta vozila: ${p.mesta_vozila} | prekorač: ${p.prekoracenje} | ulaz: ${p.ulaz} | izlaz: ${p.izlaz}`
+    ).join('\n')
+  }
+
   return (
     <div>
-      <div style={{ marginBottom: 20, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div style={{ marginBottom: 20, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }} className="no-print">
         <label><strong>Mesec:</strong></label>
         <input type="month" value={mesec} onChange={(e) => setMesec(e.target.value)} style={{ padding: 8 }} />
         <button onClick={handleUcitaj} disabled={ucitavam} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
@@ -203,7 +233,7 @@ function FirmeIzvestaj() {
         </button>
       </div>
 
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: 20 }} className="no-print">
         <label><strong>Firma (opciono):</strong></label>
         <div style={{ marginTop: 4 }}>
           <PretragaFirmi vrednost={filterFirma} onPromena={setFilterFirma} placeholder="Sve firme — ili ukucaj naziv..." />
@@ -213,36 +243,49 @@ function FirmeIzvestaj() {
       {greska && <p style={{ color: 'red' }}>{greska}</p>}
 
       {podaci.length > 0 && (
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ backgroundColor: '#eee' }}>
-              <th style={th}>Firma</th>
-              <th style={th}>Kat.</th>
-              <th style={th}>Mesta</th>
-              <th style={th}>Popis</th>
-              <th style={th}>Jedinstv.</th>
-              <th style={th}>Mesta vozila</th>
-              <th style={th}>Prekorač.</th>
-              <th style={th}>Ulaz</th>
-              <th style={th}>Izlaz</th>
-            </tr>
-          </thead>
-          <tbody>
-            {podaci.map((p, i) => (
-              <tr key={i}>
-                <td style={td}><strong>{p.naziv}</strong></td>
-                <td style={td}>{p.kategorija}</td>
-                <td style={td}>{p.broj_mesta || '-'}</td>
-                <td style={td}>{p.popis}</td>
-                <td style={td}>{p.jedinstvene}</td>
-                <td style={td}>{p.mesta_vozila}</td>
-                <td style={{ ...td, color: p.prekoracenje > 0 ? 'red' : 'inherit', fontWeight: p.prekoracenje > 0 ? 'bold' : 'normal' }}>{p.prekoracenje}</td>
-                <td style={td}>{p.ulaz}</td>
-                <td style={td}>{p.izlaz}</td>
+        <>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ backgroundColor: '#eee' }}>
+                <th style={th}>Firma</th>
+                <th style={th}>Kat.</th>
+                <th style={th}>Mesta</th>
+                <th style={th}>Popis</th>
+                <th style={th}>Jedinstv.</th>
+                <th style={th}>Mesta vozila</th>
+                <th style={th}>Prekorač.</th>
+                <th style={th}>Ulaz</th>
+                <th style={th}>Izlaz</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {podaci.map((p, i) => (
+                <tr key={i}>
+                  <td style={td}><strong>{p.naziv}</strong></td>
+                  <td style={td}>{p.kategorija}</td>
+                  <td style={td}>{p.broj_mesta || '-'}</td>
+                  <td style={td}>{p.popis}</td>
+                  <td style={td}>{p.jedinstvene}</td>
+                  <td style={td}>{p.mesta_vozila}</td>
+                  <td style={{ ...td, color: p.prekoracenje > 0 ? 'red' : 'inherit', fontWeight: p.prekoracenje > 0 ? 'bold' : 'normal' }}>{p.prekoracenje}</td>
+                  <td style={td}>{p.ulaz}</td>
+                  <td style={td}>{p.izlaz}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div style={{ marginTop: 20, display: 'flex', gap: 10 }} className="no-print">
+            <button onClick={handleStampa} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+              🖨️ Štampaj
+            </button>
+          </div>
+
+          <EmailForma
+            subject={`Izveštaj po firmama — ${mesec}`}
+            sadrzaj={`Izveštaj po firmama za ${mesec}\n\n${pripremiTekst()}`}
+          />
+        </>
       )}
       {!ucitavam && podaci.length === 0 && !greska && <p style={{ color: '#666' }}>Nema podataka. Klikni „Prikaži".</p>}
     </div>
@@ -311,9 +354,18 @@ function VozilaIzvestaj() {
     ? podaci.filter(p => p.tablica.toLowerCase().includes(pretraga.toLowerCase()) || p.firma.toLowerCase().includes(pretraga.toLowerCase()))
     : podaci
 
+  const handleStampa = () => window.print()
+
+  const pripremiTekst = () => {
+    if (filtrirano.length === 0) return ''
+    return filtrirano.map(p =>
+      `${p.tablica} | ${p.tip_vozila} | ${p.firma} | broj: ${p.broj} | poslednji: ${new Date(p.poslednji).toLocaleString('sr-RS')}`
+    ).join('\n')
+  }
+
   return (
     <div>
-      <div style={{ marginBottom: 20, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div style={{ marginBottom: 20, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }} className="no-print">
         <label><strong>Od:</strong></label>
         <input type="date" value={odDatuma} onChange={(e) => setOdDatuma(e.target.value)} style={{ padding: 8 }} />
         <label><strong>Do:</strong></label>
@@ -323,7 +375,7 @@ function VozilaIzvestaj() {
         </button>
       </div>
 
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: 20 }} className="no-print">
         <label><strong>Firma (opciono):</strong></label>
         <div style={{ marginTop: 4 }}>
           <PretragaFirmi vrednost={filterFirma} onPromena={setFilterFirma} placeholder="Sve firme — ili ukucaj naziv..." />
@@ -336,34 +388,48 @@ function VozilaIzvestaj() {
           value={pretraga}
           onChange={(e) => setPretraga(e.target.value)}
           style={{ width: '100%', padding: 8, marginBottom: 15 }}
+          className="no-print"
         />
       )}
 
       {greska && <p style={{ color: 'red' }}>{greska}</p>}
 
       {filtrirano.length > 0 && (
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ backgroundColor: '#eee' }}>
-              <th style={th}>Tablica</th>
-              <th style={th}>Tip</th>
-              <th style={th}>Firma</th>
-              <th style={th}>Broj unosa</th>
-              <th style={th}>Poslednji</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtrirano.map((p) => (
-              <tr key={p.tablica}>
-                <td style={td}><strong>{p.tablica}</strong></td>
-                <td style={td}>{p.tip_vozila}</td>
-                <td style={td}>{p.firma}</td>
-                <td style={td}>{p.broj}</td>
-                <td style={td}>{new Date(p.poslednji).toLocaleString('sr-RS')}</td>
+        <>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ backgroundColor: '#eee' }}>
+                <th style={th}>Tablica</th>
+                <th style={th}>Tip</th>
+                <th style={th}>Firma</th>
+                <th style={th}>Broj unosa</th>
+                <th style={th}>Poslednji</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {filtrirano.map((p) => (
+                <tr key={p.tablica}>
+                  <td style={td}><strong>{p.tablica}</strong></td>
+                  <td style={td}>{p.tip_vozila}</td>
+                  <td style={td}>{p.firma}</td>
+                  <td style={td}>{p.broj}</td>
+                  <td style={td}>{new Date(p.poslednji).toLocaleString('sr-RS')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div style={{ marginTop: 20, display: 'flex', gap: 10 }} className="no-print">
+            <button onClick={handleStampa} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+              🖨️ Štampaj
+            </button>
+          </div>
+
+          <EmailForma
+            subject={`Izveštaj po vozilima — ${odDatuma} do ${doDatuma}`}
+            sadrzaj={`Izveštaj po vozilima od ${odDatuma} do ${doDatuma}\n\n${pripremiTekst()}`}
+          />
+        </>
       )}
       {!ucitavam && podaci.length === 0 && !greska && <p style={{ color: '#666' }}>Klikni „Prikaži".</p>}
     </div>
@@ -424,6 +490,11 @@ function MesecniIzvestaj() {
 
   const handleStampa = () => window.print()
 
+  const pripremiTekst = () => {
+    if (!podaci) return ''
+    return `Mesečni izveštaj za ${mesec}\n\nUkupno unosa: ${podaci.ukupno}\nJedinstvenih vozila: ${podaci.jedinstveneTablice}\n\nPo tipu unosa:\n- Popis: ${podaci.popis}\n- Ulaz: ${podaci.ulaz}\n- Izlaz: ${podaci.izlaz}\n\nPo tipu vozila:\n- Kamion: ${podaci.poTipu.kamion}\n- Kombi: ${podaci.poTipu.kombi}\n- Putničko: ${podaci.poTipu.putnicko}\n- Autobus: ${podaci.poTipu.autobus}\n\nPo kategoriji:\n- Mesečni: ${podaci.poKategoriji.mesecni}\n- Dnevni: ${podaci.poKategoriji.dnevni}\n- Gost: ${podaci.poKategoriji.gost}\n- Utovar/Istovar: ${podaci.poKategoriji.utovar_istovar}`
+  }
+
   return (
     <div>
       <div style={{ marginBottom: 20, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }} className="no-print">
@@ -432,40 +503,52 @@ function MesecniIzvestaj() {
         <button onClick={handleUcitaj} disabled={ucitavam} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
           {ucitavam ? 'Učitavam...' : 'Prikaži'}
         </button>
-        {podaci && <button onClick={handleStampa} style={{ padding: '10px 20px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>🖨️ Štampaj</button>}
       </div>
 
       {greska && <p style={{ color: 'red' }}>{greska}</p>}
 
       {podaci && (
-        <div id="izvestaj-za-stampu">
-          <h3>Mesečni izveštaj — {mesec}</h3>
-          <p><strong>Ukupno unosa:</strong> {podaci.ukupno}</p>
-          <p><strong>Jedinstvenih vozila:</strong> {podaci.jedinstveneTablice}</p>
+        <>
+          <div id="izvestaj-za-stampu">
+            <h3>Mesečni izveštaj — {mesec}</h3>
+            <p><strong>Ukupno unosa:</strong> {podaci.ukupno}</p>
+            <p><strong>Jedinstvenih vozila:</strong> {podaci.jedinstveneTablice}</p>
 
-          <h4>Po tipu unosa</h4>
-          <ul>
-            <li>Popis: {podaci.popis}</li>
-            <li>Ulaz: {podaci.ulaz}</li>
-            <li>Izlaz: {podaci.izlaz}</li>
-          </ul>
+            <h4>Po tipu unosa</h4>
+            <ul>
+              <li>Popis: {podaci.popis}</li>
+              <li>Ulaz: {podaci.ulaz}</li>
+              <li>Izlaz: {podaci.izlaz}</li>
+            </ul>
 
-          <h4>Po tipu vozila</h4>
-          <ul>
-            <li>Kamion: {podaci.poTipu.kamion}</li>
-            <li>Kombi: {podaci.poTipu.kombi}</li>
-            <li>Putničko: {podaci.poTipu.putnicko}</li>
-            <li>Autobus: {podaci.poTipu.autobus}</li>
-          </ul>
+            <h4>Po tipu vozila</h4>
+            <ul>
+              <li>Kamion: {podaci.poTipu.kamion}</li>
+              <li>Kombi: {podaci.poTipu.kombi}</li>
+              <li>Putničko: {podaci.poTipu.putnicko}</li>
+              <li>Autobus: {podaci.poTipu.autobus}</li>
+            </ul>
 
-          <h4>Po kategoriji</h4>
-          <ul>
-            <li>Mesečni: {podaci.poKategoriji.mesecni}</li>
-            <li>Dnevni: {podaci.poKategoriji.dnevni}</li>
-            <li>Gost: {podaci.poKategoriji.gost}</li>
-            <li>Utovar/Istovar: {podaci.poKategoriji.utovar_istovar}</li>
-          </ul>
-        </div>
+            <h4>Po kategoriji</h4>
+            <ul>
+              <li>Mesečni: {podaci.poKategoriji.mesecni}</li>
+              <li>Dnevni: {podaci.poKategoriji.dnevni}</li>
+              <li>Gost: {podaci.poKategoriji.gost}</li>
+              <li>Utovar/Istovar: {podaci.poKategoriji.utovar_istovar}</li>
+            </ul>
+          </div>
+
+          <div style={{ marginTop: 20, display: 'flex', gap: 10 }} className="no-print">
+            <button onClick={handleStampa} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+              🖨️ Štampaj
+            </button>
+          </div>
+
+          <EmailForma
+            subject={`Mesečni izveštaj — ${mesec}`}
+            sadrzaj={pripremiTekst()}
+          />
+        </>
       )}
       {!ucitavam && !podaci && !greska && <p style={{ color: '#666' }}>Klikni „Prikaži".</p>}
     </div>
