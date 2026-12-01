@@ -24,8 +24,6 @@ export function odrediAktivnuSmenu() {
   }
 
   // Noćna: 18:00–08:00
-  // Ako je posle 18:00 → noćna za tekući dan
-  // Ako je pre 08:00 → noćna za prethodni dan
   if (vreme >= 18) {
     return { tip: 'nocna', datum: sada.toISOString().slice(0, 10) }
   }
@@ -38,7 +36,7 @@ export function odrediAktivnuSmenu() {
   return { tip: 'dnevna', datum: sada.toISOString().slice(0, 10) }
 }
 
-// Nađi ili kreiraj smenu — automatski zatvori suprotnu
+// Nađi ili kreiraj smenu — automatski zatvori suprotnu, ponovo otvori završenu
 export async function nadjiIliKreirajSmenu(portirId) {
   const aktivna = odrediAktivnuSmenu()
   if (!aktivna) {
@@ -72,7 +70,19 @@ export async function nadjiIliKreirajSmenu(portirId) {
 
   if (postojeca) {
     if (postojeca.status === 'zavrsena') {
-      throw new Error(`Smena (${aktivna.tip}, ${aktivna.datum}) je već završena.`)
+      // Ako je završena, ali smo još uvek u vremenskom okviru — ponovo otvori
+      const { data: ponovoOtvorena, error: errOtvori } = await supabase
+        .from('smene')
+        .update({
+          status: 'u_toku',
+          vreme_kraja: null
+        })
+        .eq('id', postojeca.id)
+        .select()
+        .single()
+
+      if (errOtvori) throw errOtvori
+      return ponovoOtvorena
     }
     return postojeca
   }
