@@ -3,7 +3,6 @@ import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
 import { ocistiTablicu } from './tablicaHelper'
 import { useAutomatskoPopunjavanje } from './useAutomatskoPopunjavanje'
-import SkenerTablice from './SkenerTablice'
 
 export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi }) {
   const [tablica, setTablica] = useState('')
@@ -14,39 +13,44 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
   const [greska, setGreska] = useState(null)
   const [cuvam, setCuvam] = useState(false)
 
-  useAutomatskoPopunjavanje(ocistiTablicu(tablica), setFirmaId, setTipVozila, setKategorija)
+  useAutomatskoPopunjavanje(tablica, setFirmaId, setTipVozila, setKategorija)
 
   const handleSacuvaj = async (e) => {
     e.preventDefault()
     setGreska(null)
 
     const tablicaUpper = ocistiTablicu(tablica)
+    const jeNepoznato = tablicaUpper === 'NEPOZNATO'
 
     if (!tablicaUpper) { setGreska('Tablica je obavezna.'); return }
     if (!tipVozila) { setGreska('Tip vozila je obavezan.'); return }
 
     setCuvam(true)
 
-    const { data: postojeceVozilo } = await supabase
-      .from('vozila')
-      .select('id')
-      .eq('tablica', tablicaUpper)
-      .maybeSingle()
+    // Ako nije NEPOZNATO — proveri i dodaj u bazu vozila
+    if (!jeNepoznato) {
+      const { data: postojeceVozilo } = await supabase
+        .from('vozila')
+        .select('id')
+        .eq('tablica', tablicaUpper)
+        .maybeSingle()
 
-    if (!postojeceVozilo) {
-      const { error: errVozilo } = await supabase.from('vozila').insert({
-        tablica: tablicaUpper,
-        firma_id: firmaId || null,
-        tip_vozila: tipVozila,
-        kategorija: kategorija,
-      })
-      if (errVozilo) {
-        setCuvam(false)
-        setGreska('Greška pri dodavanju vozila: ' + errVozilo.message)
-        return
+      if (!postojeceVozilo) {
+        const { error: errVozilo } = await supabase.from('vozila').insert({
+          tablica: tablicaUpper,
+          firma_id: firmaId || null,
+          tip_vozila: tipVozila,
+          kategorija: kategorija,
+        })
+        if (errVozilo) {
+          setCuvam(false)
+          setGreska('Greška pri dodavanju vozila: ' + errVozilo.message)
+          return
+        }
       }
     }
 
+    // Upiši u evidenciju
     const { error } = await supabase.from('evidencija').insert({
       smena_id: smenaId || null,
       portir_id: portirId || null,
@@ -80,18 +84,17 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
 
       <div style={{ marginBottom: 10 }}>
         <label>Tablica *</label>
-        <div style={{ display: 'flex', gap: 8, marginTop: 4, alignItems: 'flex-start' }}>
-          <input
-            type="text"
-            value={tablica}
-            onChange={(e) => setTablica(e.target.value)}
-            onBlur={() => setTablica(ocistiTablicu(tablica))}
-            placeholder="npr. BG123AB"
-            style={{ flex: 1, padding: 8, textTransform: 'uppercase' }}
-            required
-          />
-          <SkenerTablice onSkenirano={(procitana) => setTablica(procitana)} />
-        </div>
+        <input
+          type="text"
+          value={tablica}
+          onChange={(e) => setTablica(ocistiTablicu(e.target.value))}
+          placeholder="npr. BG123AB ili NEPOZNATO"
+          style={{ width: '100%', padding: 8, marginTop: 4 }}
+          required
+        />
+        <p style={{ fontSize: 11, color: '#666', margin: '4px 0 0 0' }}>
+          Ako vozilo nema tablicu, ukucaj NEPOZNATO
+        </p>
       </div>
 
       <div style={{ marginBottom: 10 }}>

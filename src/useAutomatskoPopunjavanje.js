@@ -9,6 +9,7 @@ export function useAutomatskoPopunjavanje(tablica, setFirmaId, setTipVozila, set
     if (timerRef.current) clearTimeout(timerRef.current)
 
     if (!tablica || tablica.length < 4) return
+    if (tablica === 'NEPOZNATO') return
     if (tablica === poslednjaTablicaRef.current) return
 
     timerRef.current = setTimeout(async () => {

@@ -20,8 +20,10 @@ export default function FormaNovoVozilo({ onSacuvano, onOtkazi }) {
     setGreska(null)
 
     const tablicaUpper = ocistiTablicu(tablica)
+    const jeNepoznato = tablicaUpper === 'NEPOZNATO'
 
     if (!tablicaUpper) { setGreska('Tablica je obavezna.'); return }
+    if (jeNepoznato) { setGreska('NEPOZNATO ne može da se doda u bazu vozila. Koristi ovu formu samo za stvarna vozila.'); return }
     if (!tipVozila) { setGreska('Tip vozila je obavezan.'); return }
 
     setCuvam(true)
