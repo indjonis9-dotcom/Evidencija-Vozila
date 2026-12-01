@@ -23,7 +23,7 @@ export default function FormaFirma({ onSacuvano, onOtkazi }) {
     const { error } = await supabase.from('firme').insert({
       naziv: naziv.trim(),
       kategorija: kategorija,
-      broj_mesta: brojMesta ? parseInt(brojMesta) : null,
+      broj_mesta: kategorija === 'mesecni' && brojMesta ? parseInt(brojMesta) : null,
       napomena: napomena.trim() || null,
       aktivan: true,
     })
@@ -69,16 +69,18 @@ export default function FormaFirma({ onSacuvano, onOtkazi }) {
         </select>
       </div>
 
-      <div style={{ marginBottom: 15 }}>
-        <label>Broj mesečnih mesta (opciono)</label>
-        <input
-          type="number"
-          value={brojMesta}
-          onChange={(e) => setBrojMesta(e.target.value)}
-          placeholder="npr. 5"
-          style={{ width: '100%', padding: 8, marginTop: 4 }}
-        />
-      </div>
+      {kategorija === 'mesecni' && (
+        <div style={{ marginBottom: 15 }}>
+          <label>Broj mesečnih mesta (opciono)</label>
+          <input
+            type="number"
+            value={brojMesta}
+            onChange={(e) => setBrojMesta(e.target.value)}
+            placeholder="npr. 5"
+            style={{ width: '100%', padding: 8, marginTop: 4 }}
+          />
+        </div>
+      )}
 
       <div style={{ marginBottom: 15 }}>
         <label>Napomena</label>

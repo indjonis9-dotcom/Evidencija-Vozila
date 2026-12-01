@@ -5,7 +5,7 @@ export default function AdminFirme() {
   const [firme, setFirme] = useState([])
   const [greska, setGreska] = useState(null)
   const [ucitavam, setUcitavam] = useState(true)
-  const [izmena, setIzmena] = useState(null) // firma koja se menja
+  const [izmena, setIzmena] = useState(null)
   const [forma, setForma] = useState({ naziv: '', kategorija: 'mesecni', broj_mesta: '', napomena: '' })
 
   useEffect(() => {
@@ -37,7 +37,7 @@ export default function AdminFirme() {
     const podaci = {
       naziv: forma.naziv.trim(),
       kategorija: forma.kategorija,
-      broj_mesta: forma.broj_mesta ? parseInt(forma.broj_mesta) : null,
+      broj_mesta: forma.kategorija === 'mesecni' && forma.broj_mesta ? parseInt(forma.broj_mesta) : null,
       napomena: forma.napomena.trim() || null,
     }
 
@@ -74,7 +74,6 @@ export default function AdminFirme() {
       <h3>Firme ({firme.length})</h3>
       {greska && <p style={{ color: 'red' }}>{greska}</p>}
 
-      {/* Forma za dodavanje/izmenu */}
       <form onSubmit={handleSacuvaj} style={{ marginBottom: 20, padding: 15, border: '1px solid #ddd', borderRadius: 8 }}>
         <h4>{izmena ? `Izmena: ${izmena.naziv}` : 'Nova firma'}</h4>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -85,7 +84,9 @@ export default function AdminFirme() {
             <option value="gost">Gost</option>
             <option value="utovar_istovar">Utovar/Istovar</option>
           </select>
-          <input type="number" placeholder="Broj mesta" value={forma.broj_mesta} onChange={(e) => setForma({ ...forma, broj_mesta: e.target.value })} style={{ width: 120, padding: 6 }} />
+          {forma.kategorija === 'mesecni' && (
+            <input type="number" placeholder="Broj mesta" value={forma.broj_mesta} onChange={(e) => setForma({ ...forma, broj_mesta: e.target.value })} style={{ width: 120, padding: 6 }} />
+          )}
           <input placeholder="Napomena" value={forma.napomena} onChange={(e) => setForma({ ...forma, napomena: e.target.value })} style={{ flex: 1, padding: 6 }} />
           <button type="submit" style={{ padding: '6px 15px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 4 }}>
             {izmena ? 'Sačuvaj izmenu' : 'Dodaj'}
@@ -94,7 +95,6 @@ export default function AdminFirme() {
         </div>
       </form>
 
-      {/* Tabela */}
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
           <tr style={{ backgroundColor: '#eee' }}>
