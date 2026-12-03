@@ -3,6 +3,7 @@ import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
 import { ocistiTablicu } from './tablicaHelper'
 import { useAutomatskoPopunjavanje } from './useAutomatskoPopunjavanje'
+import SkenerTablice from './SkenerTablice'
 
 export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi }) {
   const [tablica, setTablica] = useState('')
@@ -84,14 +85,17 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
 
       <div style={{ marginBottom: 10 }}>
         <label>Tablica *</label>
-        <input
-          type="text"
-          value={tablica}
-          onChange={(e) => setTablica(ocistiTablicu(e.target.value))}
-          placeholder="npr. BG123AB ili NEPOZNATO"
-          style={{ width: '100%', padding: 8, marginTop: 4 }}
-          required
-        />
+        <div style={{ display: 'flex', gap: 5, marginTop: 4 }}>
+          <input
+            type="text"
+            value={tablica}
+            onChange={(e) => setTablica(ocistiTablicu(e.target.value))}
+            placeholder="npr. BG123AB ili NEPOZNATO"
+            style={{ flex: 1, padding: 8 }}
+            required
+          />
+          <SkenerTablice onSkenirano={(tablica) => setTablica(tablica)} />
+        </div>
         <p style={{ fontSize: 11, color: '#666', margin: '4px 0 0 0' }}>
           Ako vozilo nema tablicu, ukucaj NEPOZNATO
         </p>
