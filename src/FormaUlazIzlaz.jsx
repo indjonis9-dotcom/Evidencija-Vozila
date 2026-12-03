@@ -90,9 +90,10 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
           <input
             type="text"
             value={tablica}
-            onChange={(e) => setTablica(ocistiTablicu(e.target.value))}
+            onChange={(e) => setTablica(e.target.value)}
+            onBlur={() => setTablica(ocistiTablicu(tablica))}
             placeholder="npr. BG123AB ili NEPOZNATO"
-            style={{ flex: 1, padding: 8 }}
+            style={{ flex: 1, padding: 8, textTransform: 'uppercase' }}
             required
           />
           <SkenerTablice onSkenirano={(tablica) => setTablica(tablica)} />

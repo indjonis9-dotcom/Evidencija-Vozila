@@ -28,7 +28,6 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
 
     setCuvam(true)
 
-    // Ako nije NEPOZNATO — proveri i dodaj u bazu vozila
     if (!jeNepoznato) {
       const { data: postojeceVozilo } = await supabase
         .from('vozila')
@@ -51,7 +50,6 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
       }
     }
 
-    // Upiši u evidenciju
     const { error } = await supabase.from('evidencija').insert({
       smena_id: smenaId || null,
       portir_id: portirId || null,
@@ -89,9 +87,10 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
           <input
             type="text"
             value={tablica}
-            onChange={(e) => setTablica(ocistiTablicu(e.target.value))}
+            onChange={(e) => setTablica(e.target.value)}
+            onBlur={() => setTablica(ocistiTablicu(tablica))}
             placeholder="npr. BG123AB ili NEPOZNATO"
-            style={{ flex: 1, padding: 8 }}
+            style={{ flex: 1, padding: 8, textTransform: 'uppercase' }}
             required
           />
           <SkenerTablice onSkenirano={(tablica) => setTablica(tablica)} />
