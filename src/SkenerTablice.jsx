@@ -107,7 +107,7 @@ export default function SkenerTablice({ onSkenirano }) {
         }
 
         setStatus('Učitavam skener...')
-        const worker = await createWorker('srp_latn')
+        const worker = await createWorker('eng')
 
         await worker.setParameters({
           tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ČĆŽŠĐ',
