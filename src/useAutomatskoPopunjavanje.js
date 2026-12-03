@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { supabase } from './supabaseClient'
+import { ocistiTablicu } from './tablicaHelper'
 
 export function useAutomatskoPopunjavanje(tablica, setFirmaId, setTipVozila, setKategorija) {
   const timerRef = useRef(null)
@@ -9,16 +10,19 @@ export function useAutomatskoPopunjavanje(tablica, setFirmaId, setTipVozila, set
     if (timerRef.current) clearTimeout(timerRef.current)
 
     if (!tablica || tablica.length < 4) return
-    if (tablica === 'NEPOZNATO') return
-    if (tablica === poslednjaTablicaRef.current) return
+
+    // Očisti tablicu pre pretrage (ukloni razmake, crtice, velika slova)
+    const ociscena = ocistiTablicu(tablica)
+    if (ociscena === 'NEPOZNATO') return
+    if (ociscena === poslednjaTablicaRef.current) return
 
     timerRef.current = setTimeout(async () => {
-      poslednjaTablicaRef.current = tablica
+      poslednjaTablicaRef.current = ociscena
 
       const { data, error } = await supabase
         .from('vozila')
         .select('firma_id, tip_vozila, kategorija')
-        .eq('tablica', tablica)
+        .eq('tablica', ociscena)
         .maybeSingle()
 
       if (error || !data) return
