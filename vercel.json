@@ -1,9 +1,4 @@
 {
-  "functions": {
-    "api/gemini.js": {
-      "runtime": "@vercel/node@20"
-    }
-  },
   "rewrites": [
     {
       "source": "/((?!api/).*)",
