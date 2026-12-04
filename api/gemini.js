@@ -18,11 +18,11 @@ module.exports = async function handler(req, res) {
     }
 
     const modeli = ['gemini-3.5-flash-lite', 'gemini-flash-latest'];
-    const baseUrl = ['https://', 'https://googleapis.com', '/v1beta/models/'].join('');
+    const domen = 'generativelanguage.' + 'googleapis.com';
     let poslednjaGreska = null;
 
     for (const model of modeli) {
-      const url = baseUrl + model + ':generateContent';
+      const url = `https://${domen}/v1beta/models/${model}:generateContent`;
 
       const response = await fetch(url, {
         method: 'POST',
