@@ -4,7 +4,6 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    // OČISTI KLJUČ: ukloni razmake, nove redove i nevidljive znakove
     const apiKey = (process.env.GEMINI_API_KEY || '')
       .replace(/\s+/g, '')
       .trim();
@@ -18,12 +17,12 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: 'Nedostaje slika.' });
     }
 
-    // Glavni model 3.5-flash-lite, a ako je preopterećen (503/429), automatski prelazi na gemini-flash-latest
     const modeli = ['gemini-3.5-flash-lite', 'gemini-flash-latest'];
+    const baseUrl = ['https://', 'https://googleapis.com', '/v1beta/models/'].join('');
     let poslednjaGreska = null;
 
     for (const model of modeli) {
-      const url = 'https://googleapis.com' + model + ':generateContent';
+      const url = baseUrl + model + ':generateContent';
 
       const response = await fetch(url, {
         method: 'POST',
@@ -50,8 +49,7 @@ module.exports = async function handler(req, res) {
 
       const data = await response.json();
 
-      // Ako je ovaj model trenutno zauzet (503) ili je prekoračen limit (429), probaj sledeći
-      if (response.status === 503 || response.status === 429) {
+      if (response.status === 503 || response.status === 429 || response.status === 404) {
         poslednjaGreska = data.error?.message || 'Model je trenutno preopterećen';
         continue;
       }
