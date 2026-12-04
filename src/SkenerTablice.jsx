@@ -11,14 +11,16 @@ export default function SkenerTablice({ onSkenirano }) {
       const img = new Image()
       img.onload = () => {
         const canvas = document.createElement('canvas')
-        const maxSirina = 900
+        // Smanjujemo na 600px da bi izbegli 413 grešku (Vercel limit 4.5MB)
+        const maxSirina = 600
         const skala = Math.min(1, maxSirina / img.width)
         canvas.width = img.width * skala
         canvas.height = img.height * skala
 
         const ctx = canvas.getContext('2d')
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-        const base64 = canvas.toDataURL('image/jpeg', 0.8).split(',')[1]
+        // Kvalitet 0.6 drastično smanjuje veličinu fajla
+        const base64 = canvas.toDataURL('image/jpeg', 0.6).split(',')[1]
         resolve(base64)
       }
       img.src = URL.createObjectURL(file)
@@ -35,20 +37,26 @@ export default function SkenerTablice({ onSkenirano }) {
     try {
       const base64Slika = await smanjiSliku(file)
 
-      // Šaljemo na našu Vercel serverless funkciju (ne direktno Google-u)
       const response = await fetch('/api/gemini', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ base64Slika })
       })
 
-      const data = await response.json()
-
+      // PRVO proveravamo status, pa tek onda parsiranje
       if (!response.ok) {
-        throw new Error(data.error || 'Greška na serveru')
+        const tekstGreske = await response.text()
+        console.error('Server greška:', tekstGreske)
+        throw new Error(`Greška na serveru (status ${response.status}). Pokušajte ponovo.`)
       }
 
-      const odgovor = data.tablica
+      const data = await response.json()
+
+      if (data.error) {
+        throw new Error(data.error)
+      }
+
+      const odgovor = data.tablica || ''
 
       if (!odgovor || odgovor.toUpperCase().includes('NEMA')) {
         setStatus('Tablica nije pronađena na slici. Pokušajte ponovo.')
