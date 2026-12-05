@@ -188,49 +188,51 @@ export default function Pocetni({ session, onOdjava }) {
       <hr />
       {greska && <p style={{ color: 'red' }}>{greska}</p>}
 
-      <div style={{ marginTop: 30 }}>
-        <h2>Izaberi mod rada</h2>
-        <button
-          onClick={handlePreuzmiSmenu}
-          disabled={ucitavam}
-          style={{ display: 'block', width: '100%', padding: 20, marginBottom: 15, fontSize: 18, backgroundColor: aktivnaSmena ? '#16a34a' : '#2563eb', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer' }}
-        >
-          {ucitavam
-            ? (aktivnaSmena ? 'Nastavljam smenu...' : 'Kreiram smenu...')
-            : aktivnaSmena
-              ? '▶️ Nastavi smenu'
-              : '🔵 Preuzmi smenu (Popis + Evidencija)'}
-        </button>
+      {!smena && (
+        <div style={{ marginTop: 30 }}>
+          <h2>Izaberi mod rada</h2>
+          <button
+            onClick={handlePreuzmiSmenu}
+            disabled={ucitavam}
+            style={{ display: 'block', width: '100%', padding: 20, marginBottom: 15, fontSize: 18, backgroundColor: aktivnaSmena ? '#16a34a' : '#2563eb', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer' }}
+          >
+            {ucitavam
+              ? (aktivnaSmena ? 'Nastavljam smenu...' : 'Kreiram smenu...')
+              : aktivnaSmena
+                ? '▶️ Nastavi smenu'
+                : '🔵 Preuzmi smenu (Popis + Evidencija)'}
+          </button>
 
-        <hr style={{ margin: '30px 0' }} />
-        <h3>Baza podataka</h3>
-        <p style={{ fontSize: 14, color: '#666' }}>Dodaj novu firmu ili vozilo u bazu (opciono):</p>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button onClick={() => setPrikaziFormuFirme(!prikaziFormuFirme)} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-            ➕ Dodaj firmu
-          </button>
-          <button onClick={() => setPrikaziFormuVozila(!prikaziFormuVozila)} style={{ padding: '10px 20px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-            ➕ Dodaj vozilo
-          </button>
-          {jeAdmin && (
-            <button onClick={() => setPrikaziPrekoracenja(true)} style={{ padding: '10px 20px', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-              📊 Proveri prekoračenja
+          <hr style={{ margin: '30px 0' }} />
+          <h3>Baza podataka</h3>
+          <p style={{ fontSize: 14, color: '#666' }}>Dodaj novu firmu ili vozilo u bazu (opciono):</p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button onClick={() => setPrikaziFormuFirme(!prikaziFormuFirme)} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+              ➕ Dodaj firmu
             </button>
+            <button onClick={() => setPrikaziFormuVozila(!prikaziFormuVozila)} style={{ padding: '10px 20px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+              ➕ Dodaj vozilo
+            </button>
+            {jeAdmin && (
+              <button onClick={() => setPrikaziPrekoracenja(true)} style={{ padding: '10px 20px', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+                📊 Proveri prekoračenja
+              </button>
+            )}
+            {jeAdmin && (
+              <button onClick={() => setPrikaziAdmin(true)} style={{ padding: '10px 20px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+                ⚙️ Admin panel
+              </button>
+            )}
+          </div>
+
+          {prikaziFormuFirme && (
+            <FormaFirma onSacuvano={() => setPrikaziFormuFirme(false)} onOtkazi={() => setPrikaziFormuFirme(false)} />
           )}
-          {jeAdmin && (
-            <button onClick={() => setPrikaziAdmin(true)} style={{ padding: '10px 20px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-              ⚙️ Admin panel
-            </button>
+          {prikaziFormuVozila && (
+            <FormaNovoVozilo onSacuvano={() => setPrikaziFormuVozila(false)} onOtkazi={() => setPrikaziFormuVozila(false)} />
           )}
         </div>
-
-        {prikaziFormuFirme && (
-          <FormaFirma onSacuvano={() => setPrikaziFormuFirme(false)} onOtkazi={() => setPrikaziFormuFirme(false)} />
-        )}
-        {prikaziFormuVozila && (
-          <FormaNovoVozilo onSacuvano={() => setPrikaziFormuVozila(false)} onOtkazi={() => setPrikaziFormuVozila(false)} />
-        )}
-      </div>
+      )}
 
       {smena && (
         <div style={{ marginTop: 30 }}>
