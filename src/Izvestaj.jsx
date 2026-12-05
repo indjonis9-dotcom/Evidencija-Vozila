@@ -10,6 +10,42 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
   const ulazi = (ulaziIzlazi || []).filter(u => u.tip_unosa === 'ulaz')
   const izlazi = (ulaziIzlazi || []).filter(u => u.tip_unosa === 'izlaz')
 
+  const pregledPoFirmama = {}
+  for (const vozilo of (popis || [])) {
+    const firmaNaziv = vozilo.firme?.naziv || 'Bez firme / Ostali'
+    const tip = vozilo.tip_vozila || 'Nepoznat tip'
+    const kljuc = `${firmaNaziv}||${tip}`
+    if (!pregledPoFirmama[kljuc]) {
+      pregledPoFirmama[kljuc] = {
+        firma: firmaNaziv,
+        tip,
+        dozvoljeno: vozilo.firme?.broj_mesta ?? null,
+        tablice: new Set(),
+      }
+    }
+    pregledPoFirmama[kljuc].tablice.add(vozilo.tablica)
+  }
+
+  const pregledRedovi = Object.values(pregledPoFirmama)
+    .map(red => ({
+      ...red,
+      tablice: [...red.tablice],
+      broj: red.tablice.size,
+      prekoracenje: red.dozvoljeno !== null && ['kamion', 'kombi', 'autobus'].includes(red.tip)
+        ? Math.max(0, red.tablice.size - red.dozvoljeno)
+        : 0,
+    }))
+    .sort((a, b) => a.firma.localeCompare(b.firma, 'sr') || a.tip.localeCompare(b.tip, 'sr'))
+
+  const tekstPoFirmama = pregledRedovi.map(red =>
+    `${red.firma} | ${red.tip}: ${red.broj}${red.dozvoljeno !== null ? '/' + red.dozvoljeno : ''}${red.prekoracenje > 0 ? ' | PREKORAČENJE +' + red.prekoracenje : ''}\nTablice: ${red.tablice.join(', ')}`
+  ).join('\n\n')
+
+  const tekstPrekoracenja = pregledRedovi
+    .filter(red => red.prekoracenje > 0)
+    .map(red => `${red.firma} — ${red.tip}: ${red.broj} vozila, dozvoljeno ${red.dozvoljeno}, prekoračenje +${red.prekoracenje}`)
+    .join('\n') || 'Nema prekoračenja.'
+
   const handleStampa = () => {
     window.print()
   }
@@ -50,6 +86,8 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
         portir: korisnik?.ime || 'Nepoznat',
         broj_vozila: popis?.length || 0,
         lista: tekstPopis || '(nema popisanih vozila)',
+        po_firmama: tekstPoFirmama || '(nema pregleda po firmama i tipovima)',
+        prekoracenja: tekstPrekoracenja,
         broj_ulaza: ulazi.length,
         ulazi: tekstUlazi || '(nema ulaza)',
         broj_izlaza: izlazi.length,
@@ -89,6 +127,50 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
           <strong>Početak smene:</strong> {new Date(smena.vreme_pocetka).toLocaleString('sr-RS')}<br />
           <strong>Kraj smene:</strong> {smena.vreme_kraja ? new Date(smena.vreme_kraja).toLocaleString('sr-RS') : '-'}
         </p>
+
+        {/* PREGLED PO FIRMAMA */}
+        <h3>🏢 Popis po firmama i tipovima</h3>
+        {pregledRedovi.length === 0 ? (
+          <p>Nema popisanih vozila.</p>
+        ) : (
+          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 20 }}>
+            <thead>
+              <tr style={{ backgroundColor: '#e0e7ff' }}>
+                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Firma</th>
+                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Tip vozila</th>
+                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center' }}>Broj</th>
+                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center' }}>Dozvoljeno</th>
+                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center' }}>Prekoračenje</th>
+                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Tablice</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pregledRedovi.map((red, i) => (
+                <tr key={`${red.firma}-${red.tip}-${i}`} style={{ backgroundColor: red.prekoracenje > 0 ? '#fef2f2' : 'white' }}>
+                  <td style={{ border: '1px solid #ccc', padding: 6 }}><strong>{red.firma}</strong></td>
+                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{red.tip}</td>
+                  <td style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center' }}>{red.broj}</td>
+                  <td style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center' }}>{red.dozvoljeno ?? '-'}</td>
+                  <td style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center', color: red.prekoracenje > 0 ? '#dc2626' : '#16a34a', fontWeight: 'bold' }}>
+                    {red.prekoracenje > 0 ? `+${red.prekoracenje}` : 'OK'}
+                  </td>
+                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{red.tablice.join(', ')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {pregledRedovi.some(red => red.prekoracenje > 0) && (
+          <p style={{ color: '#dc2626', fontWeight: 'bold', marginBottom: 20 }}>
+            ⚠️ Prekoračenja:
+            {' '}
+            {pregledRedovi
+              .filter(red => red.prekoracenje > 0)
+              .map(red => `${red.firma} — ${red.tip}: +${red.prekoracenje}`)
+              .join('; ')}
+          </p>
+        )}
 
         {/* POPIS */}
         <h3>📋 Popis ({popis?.length || 0})</h3>

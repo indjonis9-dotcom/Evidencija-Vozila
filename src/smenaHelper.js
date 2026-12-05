@@ -36,6 +36,19 @@ export function odrediAktivnuSmenu() {
   return { tip: 'dnevna', datum: sada.toISOString().slice(0, 10) }
 }
 
+export async function nadjiAktivnuSmenu(portirId) {
+  const { data, error } = await supabase
+    .from('smene')
+    .select('id, vreme_pocetka, status, tip_smene, datum')
+    .eq('portir_id', portirId)
+    .eq('status', 'u_toku')
+    .order('vreme_pocetka', { ascending: false })
+    .limit(1)
+
+  if (error) throw error
+  return data?.[0] || null
+}
+
 // Nađi ili kreiraj smenu — automatski zatvori suprotnu, ponovo otvori završenu
 export async function nadjiIliKreirajSmenu(portirId) {
   const aktivna = odrediAktivnuSmenu()

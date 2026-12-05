@@ -7,7 +7,7 @@ import FormaUlazIzlaz from './FormaUlazIzlaz'
 import Izvestaj from './Izvestaj'
 import Prekoracenja from './Prekoracenja'
 import AdminPanel from './AdminPanel'
-import { nadjiKorisnika, nadjiIliKreirajSmenu, zavrsiSmenu } from './smenaHelper'
+import { nadjiAktivnuSmenu, nadjiKorisnika, nadjiIliKreirajSmenu, zavrsiSmenu } from './smenaHelper'
 
 export default function Pocetni({ session, onOdjava }) {
   const [mod, setMod] = useState(null)
@@ -24,6 +24,9 @@ export default function Pocetni({ session, onOdjava }) {
   const [smena, setSmena] = useState(null)
   const [ucitavam, setUcitavam] = useState(false)
   const [prikaziIzvestaj, setPrikaziIzvestaj] = useState(false)
+  const [prikaziIzvestajSmena, setPrikaziIzvestajSmena] = useState(false)
+  const [popisZavrsen, setPopisZavrsen] = useState(false)
+  const [aktivnaSmena, setAktivnaSmena] = useState(null)
 
   const jeAdmin = korisnik?.uloga === 'admin'
 
@@ -32,6 +35,10 @@ export default function Pocetni({ session, onOdjava }) {
       try {
         const k = await nadjiKorisnika(session.user.id)
         setKorisnik(k)
+        if (k) {
+          const aktivna = await nadjiAktivnuSmenu(k.id)
+          setAktivnaSmena(aktivna)
+        }
       } catch (e) {
         setGreska('Greška pri učitavanju korisnika: ' + e.message)
       }
@@ -44,7 +51,7 @@ export default function Pocetni({ session, onOdjava }) {
 
     const { data: popisData, error: errPopis } = await supabase
       .from('evidencija')
-      .select('*, firme(naziv)')
+      .select('*, firme(naziv, broj_mesta)')
       .eq('tip_unosa', 'popis')
       .eq('smena_id', smenaId)
       .order('vreme', { ascending: false })
@@ -54,7 +61,7 @@ export default function Pocetni({ session, onOdjava }) {
 
     const { data: uiData, error: errUI } = await supabase
       .from('evidencija')
-      .select('*, firme(naziv)')
+      .select('*, firme(naziv, broj_mesta)')
       .in('tip_unosa', ['ulaz', 'izlaz'])
       .eq('smena_id', smenaId)
       .order('vreme', { ascending: false })
@@ -68,9 +75,11 @@ export default function Pocetni({ session, onOdjava }) {
     setUcitavam(true)
     try {
       if (!korisnik) throw new Error('Korisnik nije pronađen u tabeli korisnici.')
-      const novaSmena = await nadjiIliKreirajSmenu(korisnik.id)
-      setSmena(novaSmena)
-      await ucitajPodatke(novaSmena.id)
+      const nadjenaSmena = aktivnaSmena || await nadjiIliKreirajSmenu(korisnik.id)
+      setAktivnaSmena(nadjenaSmena)
+      setSmena(nadjenaSmena)
+      setPopisZavrsen(localStorage.getItem(`popis-zavrsen-${nadjenaSmena.id}`) === 'da')
+      await ucitajPodatke(nadjenaSmena.id)
     } catch (e) {
       setGreska(e.message)
     }
@@ -82,6 +91,9 @@ export default function Pocetni({ session, onOdjava }) {
     if (!confirm('Da li želiš da završiš smenu?')) return
     try {
       await zavrsiSmenu(smena.id)
+      localStorage.removeItem(`popis-zavrsen-${smena.id}`)
+      setPopisZavrsen(false)
+      setAktivnaSmena(null)
       setSmena({ ...smena, status: 'zavrsena', vreme_kraja: new Date().toISOString() })
       setPrikaziIzvestaj(true)
     } catch (e) {
@@ -103,10 +115,40 @@ export default function Pocetni({ session, onOdjava }) {
     setUlaziIzlazi([])
   }
 
+  const handleZavrsiPopis = () => {
+    if (!confirm('Da li želite da završite popis? Moći ćete ponovo da ga nastavite u istoj smeni.')) return
+    setPopisZavrsen(true)
+    if (smena?.id) localStorage.setItem(`popis-zavrsen-${smena.id}`, 'da')
+  }
+
+  const handleNastaviPopis = () => {
+    setPopisZavrsen(false)
+    if (smena?.id) localStorage.removeItem(`popis-zavrsen-${smena.id}`)
+  }
+
+  const handlePocetniEkran = () => {
+    setMod(null)
+    setPodmod(null)
+    setPrikaziFormu(false)
+    setSmena(null)
+  }
+
   if (!korisnik && !greska) return <p style={{ padding: 20 }}>Učitavam korisnika...</p>
 
   if (prikaziIzvestaj && smena) {
     return <Izvestaj smena={smena} popis={popis} ulaziIzlazi={ulaziIzlazi} korisnik={korisnik} onZatvori={handleZatvoriIzvestaj} />
+  }
+
+  if (prikaziIzvestajSmena && smena) {
+    return (
+      <Izvestaj
+        smena={smena}
+        popis={popis}
+        ulaziIzlazi={ulaziIzlazi}
+        korisnik={korisnik}
+        onZatvori={() => setPrikaziIzvestajSmena(false)}
+      />
+    )
   }
 
   if (prikaziPrekoracenja) {
@@ -146,51 +188,65 @@ export default function Pocetni({ session, onOdjava }) {
       <hr />
       {greska && <p style={{ color: 'red' }}>{greska}</p>}
 
-      {!smena && (
-        <div style={{ marginTop: 30 }}>
-          <h2>Izaberi mod rada</h2>
-          <button onClick={handlePreuzmiSmenu} disabled={ucitavam} style={{ display: 'block', width: '100%', padding: 20, marginBottom: 15, fontSize: 18, backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer' }}>
-            {ucitavam ? 'Kreiram smenu...' : '🔵 Preuzmi smenu (Popis + Evidencija)'}
+      <div style={{ marginTop: 30 }}>
+        <h2>Izaberi mod rada</h2>
+        <button
+          onClick={handlePreuzmiSmenu}
+          disabled={ucitavam}
+          style={{ display: 'block', width: '100%', padding: 20, marginBottom: 15, fontSize: 18, backgroundColor: aktivnaSmena ? '#16a34a' : '#2563eb', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer' }}
+        >
+          {ucitavam
+            ? (aktivnaSmena ? 'Nastavljam smenu...' : 'Kreiram smenu...')
+            : aktivnaSmena
+              ? '▶️ Nastavi smenu'
+              : '🔵 Preuzmi smenu (Popis + Evidencija)'}
+        </button>
+
+        <hr style={{ margin: '30px 0' }} />
+        <h3>Baza podataka</h3>
+        <p style={{ fontSize: 14, color: '#666' }}>Dodaj novu firmu ili vozilo u bazu (opciono):</p>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button onClick={() => setPrikaziFormuFirme(!prikaziFormuFirme)} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+            ➕ Dodaj firmu
           </button>
-
-          <hr style={{ margin: '30px 0' }} />
-          <h3>Baza podataka</h3>
-          <p style={{ fontSize: 14, color: '#666' }}>Dodaj novu firmu ili vozilo u bazu (opciono):</p>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button onClick={() => setPrikaziFormuFirme(!prikaziFormuFirme)} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-              ➕ Dodaj firmu
+          <button onClick={() => setPrikaziFormuVozila(!prikaziFormuVozila)} style={{ padding: '10px 20px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+            ➕ Dodaj vozilo
+          </button>
+          {jeAdmin && (
+            <button onClick={() => setPrikaziPrekoracenja(true)} style={{ padding: '10px 20px', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+              📊 Proveri prekoračenja
             </button>
-            <button onClick={() => setPrikaziFormuVozila(!prikaziFormuVozila)} style={{ padding: '10px 20px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-              ➕ Dodaj vozilo
-            </button>
-            {jeAdmin && (
-              <button onClick={() => setPrikaziPrekoracenja(true)} style={{ padding: '10px 20px', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-                📊 Proveri prekoračenja
-              </button>
-            )}
-            {jeAdmin && (
-              <button onClick={() => setPrikaziAdmin(true)} style={{ padding: '10px 20px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-                ⚙️ Admin panel
-              </button>
-            )}
-          </div>
-
-          {prikaziFormuFirme && (
-            <FormaFirma onSacuvano={() => setPrikaziFormuFirme(false)} onOtkazi={() => setPrikaziFormuFirme(false)} />
           )}
-          {prikaziFormuVozila && (
-            <FormaNovoVozilo onSacuvano={() => setPrikaziFormuVozila(false)} onOtkazi={() => setPrikaziFormuVozila(false)} />
+          {jeAdmin && (
+            <button onClick={() => setPrikaziAdmin(true)} style={{ padding: '10px 20px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+              ⚙️ Admin panel
+            </button>
           )}
         </div>
-      )}
+
+        {prikaziFormuFirme && (
+          <FormaFirma onSacuvano={() => setPrikaziFormuFirme(false)} onOtkazi={() => setPrikaziFormuFirme(false)} />
+        )}
+        {prikaziFormuVozila && (
+          <FormaNovoVozilo onSacuvano={() => setPrikaziFormuVozila(false)} onOtkazi={() => setPrikaziFormuVozila(false)} />
+        )}
+      </div>
 
       {smena && (
         <div style={{ marginTop: 30 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
             <h2>Smena u toku</h2>
-            <button onClick={handleZavrsiSmenu} style={{ padding: '6px 12px', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: 6 }}>
-              Završi smenu
-            </button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={handlePocetniEkran} style={{ padding: '6px 12px', backgroundColor: '#6b7280', color: 'white', border: 'none', borderRadius: 6 }}>
+                Početni ekran
+              </button>
+              <button onClick={() => setPrikaziIzvestajSmena(true)} style={{ padding: '6px 12px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6 }}>
+                Izveštaj smene
+              </button>
+              <button onClick={handleZavrsiSmenu} style={{ padding: '6px 12px', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: 6 }}>
+                Završi smenu
+              </button>
+            </div>
           </div>
 
           <p style={{ color: '#666', fontSize: 14 }}>
@@ -219,15 +275,35 @@ export default function Pocetni({ session, onOdjava }) {
                 <button onClick={() => { setMod(null); setPrikaziFormu(false) }} style={{ padding: '4px 10px' }}>← Nazad</button>
               </div>
 
-              {!prikaziFormu && (
+              {!popisZavrsen && !prikaziFormu && (
                 <button onClick={() => setPrikaziFormu(true)} style={{ display: 'block', width: '100%', padding: 15, fontSize: 16, backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer', marginBottom: 20 }}>
                   ➕ Dodaj vozilo u popis
                 </button>
               )}
 
-              {prikaziFormu && (
+              {prikaziFormu && !popisZavrsen && (
                 <FormaVozila smenaId={smena.id} portirId={korisnik?.id} onSacuvano={handleSacuvano} onOtkazi={() => setPrikaziFormu(false)} />
               )}
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
+                {!popisZavrsen ? (
+                  <button onClick={handleZavrsiPopis} disabled={popis.length === 0} style={{ padding: '10px 20px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: popis.length === 0 ? 'not-allowed' : 'pointer' }}>
+                    ✅ Završi popis
+                  </button>
+                ) : (
+                  <>
+                    <button disabled style={{ padding: '10px 20px', backgroundColor: '#e5e7eb', color: '#166534', border: '1px solid #16a34a', borderRadius: 6, fontWeight: 'bold' }}>
+                      ✅ Popis završen
+                    </button>
+                    <button onClick={handleNastaviPopis} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6 }}>
+                      Nastavi popis
+                    </button>
+                    <button onClick={() => setPrikaziIzvestajSmena(true)} style={{ padding: '10px 20px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: 6 }}>
+                      📋 Izveštaj popisa
+                    </button>
+                  </>
+                )}
+              </div>
 
               <h4>Popisana vozila ({popis.length})</h4>
               {popis.length === 0 ? (
