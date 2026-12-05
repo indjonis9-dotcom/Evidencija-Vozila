@@ -9,6 +9,10 @@ export default function AdminVozila() {
   const [izmena, setIzmena] = useState(null)
   const [forma, setForma] = useState({ tablica: '', firma_id: '', tip_vozila: 'kamion', kategorija: 'mesecni', napomena: '' })
   const [pretraga, setPretraga] = useState('')
+  const [modalOtvoren, setModalOtvoren] = useState(false)
+  const [filterTip, setFilterTip] = useState('svi')
+  const [filterKategorija, setFilterKategorija] = useState('sve')
+  const [sortiranje, setSortiranje] = useState('tablica')
 
   useEffect(() => {
     ucitajVozila()
@@ -24,6 +28,7 @@ export default function AdminVozila() {
 
   const handleIzmeni = (v) => {
     setIzmena(v)
+    setModalOtvoren(true)
     setForma({
       tablica: v.tablica,
       firma_id: v.firma_id || '',
@@ -60,6 +65,7 @@ export default function AdminVozila() {
     }
 
     setIzmena(null)
+    setModalOtvoren(false)
     setForma({ tablica: '', firma_id: '', tip_vozila: 'kamion', kategorija: 'mesecni', napomena: '' })
     ucitajVozila()
   }
@@ -73,52 +79,57 @@ export default function AdminVozila() {
 
   if (ucitavam) return <p>Učitavam vozila...</p>
 
-  const filtrirana = pretraga.trim()
-    ? vozila.filter(v => v.tablica.toLowerCase().includes(pretraga.toLowerCase()))
-    : vozila
+  const filtrirana = vozila
+    .filter(v => !pretraga.trim() || v.tablica.toLowerCase().includes(pretraga.toLowerCase()) || (v.firme?.naziv || '').toLowerCase().includes(pretraga.toLowerCase()))
+    .filter(v => filterTip === 'svi' || v.tip_vozila === filterTip)
+    .filter(v => filterKategorija === 'sve' || v.kategorija === filterKategorija)
+    .sort((a, b) => {
+      if (sortiranje === 'tip') return (a.tip_vozila || '').localeCompare(b.tip_vozila || '', 'sr') || a.tablica.localeCompare(b.tablica, 'sr')
+      if (sortiranje === 'firma') return (a.firme?.naziv || '').localeCompare(b.firme?.naziv || '', 'sr') || a.tablica.localeCompare(b.tablica, 'sr')
+      if (sortiranje === 'kategorija') return (a.kategorija || '').localeCompare(b.kategorija || '', 'sr') || a.tablica.localeCompare(b.tablica, 'sr')
+      return a.tablica.localeCompare(b.tablica, 'sr')
+    })
 
   return (
     <div>
-      <h3>Vozila ({vozila.length})</h3>
-      {greska && <p style={{ color: 'red' }}>{greska}</p>}
-
-      {/* Forma */}
-      <form onSubmit={handleSacuvaj} style={{ marginBottom: 20, padding: 15, border: '1px solid #ddd', borderRadius: 8 }}>
-        <h4>{izmena ? `Izmena: ${izmena.tablica}` : 'Novo vozilo'}</h4>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-          <input placeholder="Tablica" value={forma.tablica} onChange={(e) => setForma({ ...forma, tablica: e.target.value })} required style={{ width: 150, padding: 6 }} />
-          <select value={forma.tip_vozila} onChange={(e) => setForma({ ...forma, tip_vozila: e.target.value })} style={{ padding: 6 }}>
-            <option value="kamion">Kamion</option>
-            <option value="kombi">Kombi</option>
-            <option value="putnicko">Putničko</option>
-            <option value="autobus">Autobus</option>
-          </select>
-          <select value={forma.kategorija} onChange={(e) => setForma({ ...forma, kategorija: e.target.value })} style={{ padding: 6 }}>
-            <option value="mesecni">Mesečni</option>
-            <option value="dnevni">Dnevni</option>
-            <option value="gost">Gost</option>
-            <option value="utovar_istovar">Utovar/Istovar</option>
-          </select>
-          <input placeholder="Napomena" value={forma.napomena} onChange={(e) => setForma({ ...forma, napomena: e.target.value })} style={{ flex: 1, padding: 6 }} />
-        </div>
-        <div style={{ marginBottom: 10 }}>
-          <label style={{ marginRight: 10 }}>Firma:</label>
-          <PretragaFirmi vrednost={forma.firma_id} onPromena={(id) => setForma({ ...forma, firma_id: id })} />
-        </div>
-        <button type="submit" style={{ padding: '6px 15px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 4 }}>
-          {izmena ? 'Sačuvaj izmenu' : 'Dodaj'}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 15 }}>
+        <h3 style={{ margin: 0 }}>Vozila ({filtrirana.length}/{vozila.length})</h3>
+        <button type="button" onClick={() => {
+          setIzmena(null)
+          setForma({ tablica: '', firma_id: '', tip_vozila: 'kamion', kategorija: 'mesecni', napomena: '' })
+          setModalOtvoren(true)
+        }} style={{ padding: '8px 14px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6 }}>
+          ➕ Novo vozilo
         </button>
-        {izmena && <button type="button" onClick={() => { setIzmena(null); setForma({ tablica: '', firma_id: '', tip_vozila: 'kamion', kategorija: 'mesecni', napomena: '' }) }} style={{ marginLeft: 10, padding: '6px 15px' }}>Otkaži</button>}
-      </form>
-
-      {/* Pretraga */}
-      <div style={{ marginBottom: 10 }}>
+      </div>
+      {greska && <p style={{ color: 'red' }}>{greska}</p>}
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
         <input
           placeholder="Pretraži po tablici..."
           value={pretraga}
           onChange={(e) => setPretraga(e.target.value)}
-          style={{ width: '100%', padding: 8 }}
+          style={{ flex: '1 1 220px', padding: 8 }}
         />
+        <select value={filterTip} onChange={(e) => setFilterTip(e.target.value)} style={{ padding: 8 }}>
+          <option value="svi">Svi tipovi</option>
+          <option value="kamion">Kamion</option>
+          <option value="kombi">Kombi</option>
+          <option value="putnicko">Putničko</option>
+          <option value="autobus">Autobus</option>
+        </select>
+        <select value={filterKategorija} onChange={(e) => setFilterKategorija(e.target.value)} style={{ padding: 8 }}>
+          <option value="sve">Sve kategorije</option>
+          <option value="mesecni">Mesečni</option>
+          <option value="dnevni">Dnevni</option>
+          <option value="gost">Gost</option>
+          <option value="utovar_istovar">Utovar/Istovar</option>
+        </select>
+        <select value={sortiranje} onChange={(e) => setSortiranje(e.target.value)} style={{ padding: 8 }}>
+          <option value="tablica">Po tablici</option>
+          <option value="tip">Po tipu vozila</option>
+          <option value="firma">Po firmi</option>
+          <option value="kategorija">Po kategoriji</option>
+        </select>
       </div>
 
       {/* Tabela */}
@@ -147,6 +158,50 @@ export default function AdminVozila() {
           ))}
         </tbody>
       </table>
+
+      {modalOtvoren && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setModalOtvoren(false)
+          }}
+          style={{ position: 'fixed', inset: 0, zIndex: 1000, backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+        >
+          <form onSubmit={handleSacuvaj} style={{ width: 'min(560px, 100%)', maxHeight: '90vh', overflowY: 'auto', backgroundColor: 'white', padding: 20, borderRadius: 10, boxShadow: '0 10px 30px rgba(0,0,0,0.25)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
+              <h4 style={{ margin: 0 }}>{izmena ? `Izmena: ${izmena.tablica}` : 'Novo vozilo'}</h4>
+              <button type="button" onClick={() => setModalOtvoren(false)} style={{ border: 'none', background: 'transparent', fontSize: 22, cursor: 'pointer' }}>×</button>
+            </div>
+            <div style={{ display: 'grid', gap: 10 }}>
+              <input placeholder="Tablica" value={forma.tablica} onChange={(e) => setForma({ ...forma, tablica: e.target.value })} required style={{ width: '100%', boxSizing: 'border-box', padding: 10 }} />
+              <select value={forma.tip_vozila} onChange={(e) => setForma({ ...forma, tip_vozila: e.target.value })} style={{ padding: 10 }}>
+                <option value="kamion">Kamion</option>
+                <option value="kombi">Kombi</option>
+                <option value="putnicko">Putničko</option>
+                <option value="autobus">Autobus</option>
+              </select>
+              <select value={forma.kategorija} onChange={(e) => setForma({ ...forma, kategorija: e.target.value })} style={{ padding: 10 }}>
+                <option value="mesecni">Mesečni</option>
+                <option value="dnevni">Dnevni</option>
+                <option value="gost">Gost</option>
+                <option value="utovar_istovar">Utovar/Istovar</option>
+              </select>
+              <div>
+                <label style={{ display: 'block', marginBottom: 5 }}>Firma</label>
+                <PretragaFirmi vrednost={forma.firma_id} onPromena={(id) => setForma({ ...forma, firma_id: id })} />
+              </div>
+              <input placeholder="Napomena" value={forma.napomena} onChange={(e) => setForma({ ...forma, napomena: e.target.value })} style={{ padding: 10 }} />
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 5 }}>
+                <button type="button" onClick={() => setModalOtvoren(false)} style={{ padding: '10px 16px' }}>Otkaži</button>
+                <button type="submit" style={{ padding: '10px 16px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6 }}>
+                  {izmena ? 'Sačuvaj izmenu' : 'Dodaj'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   )
 }

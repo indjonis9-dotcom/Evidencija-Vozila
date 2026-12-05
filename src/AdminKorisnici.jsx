@@ -8,6 +8,9 @@ export default function AdminKorisnici() {
   const [ucitavam, setUcitavam] = useState(true)
   const [forma, setForma] = useState({ email: '', ime: '', uloga: 'portir' })
   const [dodajem, setDodajem] = useState(false)
+  const [filterUloga, setFilterUloga] = useState('sve')
+  const [filterStatus, setFilterStatus] = useState('svi')
+  const [sortiranje, setSortiranje] = useState('ime')
 
   useEffect(() => {
     ucitajKorisnike()
@@ -63,6 +66,15 @@ export default function AdminKorisnici() {
 
   if (ucitavam) return <p>Učitavam korisnike...</p>
 
+  const prikazaniKorisnici = korisnici
+    .filter(k => filterUloga === 'sve' || k.uloga === filterUloga)
+    .filter(k => filterStatus === 'svi' || (filterStatus === 'aktivan' ? k.aktivan : !k.aktivan))
+    .sort((a, b) => {
+      if (sortiranje === 'uloga') return (a.uloga || '').localeCompare(b.uloga || '', 'sr') || (a.ime || '').localeCompare(b.ime || '', 'sr')
+      if (sortiranje === 'status') return Number(b.aktivan) - Number(a.aktivan) || (a.ime || '').localeCompare(b.ime || '', 'sr')
+      return (a.ime || '').localeCompare(b.ime || '', 'sr')
+    })
+
   return (
     <div>
       <h3>Korisnici ({korisnici.length})</h3>
@@ -88,6 +100,24 @@ export default function AdminKorisnici() {
         </div>
       </form>
 
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+        <select value={filterUloga} onChange={(e) => setFilterUloga(e.target.value)} style={{ padding: 8 }}>
+          <option value="sve">Sve uloge</option>
+          <option value="portir">Portir</option>
+          <option value="admin">Admin</option>
+        </select>
+        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} style={{ padding: 8 }}>
+          <option value="svi">Svi statusi</option>
+          <option value="aktivan">Aktivni</option>
+          <option value="neaktivan">Neaktivni</option>
+        </select>
+        <select value={sortiranje} onChange={(e) => setSortiranje(e.target.value)} style={{ padding: 8 }}>
+          <option value="ime">Po imenu</option>
+          <option value="uloga">Po ulozi</option>
+          <option value="status">Po statusu</option>
+        </select>
+      </div>
+
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
           <tr style={{ backgroundColor: '#eee' }}>
@@ -98,7 +128,7 @@ export default function AdminKorisnici() {
           </tr>
         </thead>
         <tbody>
-          {korisnici.map((k) => (
+          {prikazaniKorisnici.map((k) => (
             <tr key={k.id}>
               <td style={{ border: '1px solid #ccc', padding: 6 }}>{k.ime}</td>
               <td style={{ border: '1px solid #ccc', padding: 6 }}>{k.uloga}</td>

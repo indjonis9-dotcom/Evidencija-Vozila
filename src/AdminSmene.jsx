@@ -7,6 +7,9 @@ export default function AdminSmene() {
   const [ucitavam, setUcitavam] = useState(true)
   const [izabranaSmena, setIzabranaSmena] = useState(null)
   const [detalji, setDetalji] = useState([])
+  const [filterStatus, setFilterStatus] = useState('svi')
+  const [filterTip, setFilterTip] = useState('sve')
+  const [sortiranje, setSortiranje] = useState('najnovije')
 
   useEffect(() => {
     ucitajSmene()
@@ -38,6 +41,18 @@ export default function AdminSmene() {
   }
 
   if (ucitavam) return <p>Učitavam smene...</p>
+
+  const prikazaneSmene = smene
+    .filter(s => filterStatus === 'svi' || s.status === filterStatus)
+    .filter(s => filterTip === 'sve' || s.tip_smene === filterTip)
+    .sort((a, b) => {
+      const vremeA = new Date(a.vreme_pocetka).getTime()
+      const vremeB = new Date(b.vreme_pocetka).getTime()
+      if (sortiranje === 'najstarije') return vremeA - vremeB
+      if (sortiranje === 'portir') return (a.korisnici?.ime || '').localeCompare(b.korisnici?.ime || '', 'sr')
+      if (sortiranje === 'status') return (a.status || '').localeCompare(b.status || '', 'sr')
+      return vremeB - vremeA
+    })
 
   // Detalji izabrane smene
   if (izabranaSmena) {
@@ -85,9 +100,27 @@ export default function AdminSmene() {
   // Lista smena
   return (
     <div>
-      <h3>Sve smene ({smene.length})</h3>
+      <h3>Sve smene ({prikazaneSmene.length}/{smene.length})</h3>
       {greska && <p style={{ color: 'red' }}>{greska}</p>}
-      {smene.length === 0 ? (
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} style={{ padding: 8 }}>
+          <option value="svi">Svi statusi</option>
+          <option value="u_toku">U toku</option>
+          <option value="zavrsena">Završene</option>
+        </select>
+        <select value={filterTip} onChange={(e) => setFilterTip(e.target.value)} style={{ padding: 8 }}>
+          <option value="sve">Sve smene</option>
+          <option value="dnevna">Dnevne</option>
+          <option value="nocna">Noćne</option>
+        </select>
+        <select value={sortiranje} onChange={(e) => setSortiranje(e.target.value)} style={{ padding: 8 }}>
+          <option value="najnovije">Najnovije prvo</option>
+          <option value="najstarije">Najstarije prvo</option>
+          <option value="portir">Po portiru</option>
+          <option value="status">Po statusu</option>
+        </select>
+      </div>
+      {prikazaneSmene.length === 0 ? (
         <p>Nema smena.</p>
       ) : (
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -102,7 +135,7 @@ export default function AdminSmene() {
             </tr>
           </thead>
           <tbody>
-            {smene.map((s) => (
+            {prikazaneSmene.map((s) => (
               <tr key={s.id}>
                 <td style={{ border: '1px solid #ccc', padding: 6 }}>{new Date(s.vreme_pocetka).toLocaleDateString('sr-RS')}</td>
                 <td style={{ border: '1px solid #ccc', padding: 6 }}>{s.korisnici?.ime || '-'}</td>
