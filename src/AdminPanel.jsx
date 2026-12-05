@@ -4,6 +4,7 @@ import AdminSmene from './AdminSmene'
 import AdminFirme from './AdminFirme'
 import AdminVozila from './AdminVozila'
 import AdminKorisnici from './AdminKorisnici'
+import AdminPrimaoci from './AdminPrimaoci'
 
 export default function AdminPanel({ onZatvori }) {
   const [sekcija, setSekcija] = useState('smene')
@@ -40,6 +41,12 @@ export default function AdminPanel({ onZatvori }) {
         >
           👤 Korisnici
         </button>
+        <button
+          onClick={() => setSekcija('primaoci')}
+          style={{ padding: '10px 20px', backgroundColor: sekcija === 'primaoci' ? '#2563eb' : '#eee', color: sekcija === 'primaoci' ? 'white' : 'black', border: 'none', borderRadius: 6, cursor: 'pointer' }}
+        >
+          📧 E-mail primaoci
+        </button>
       </div>
 <button
   onClick={() => setSekcija('izvestaji')}
@@ -52,6 +59,7 @@ export default function AdminPanel({ onZatvori }) {
       {sekcija === 'firme' && <AdminFirme />}
       {sekcija === 'vozila' && <AdminVozila />}
       {sekcija === 'korisnici' && <AdminKorisnici />}
+      {sekcija === 'primaoci' && <AdminPrimaoci />}
       {sekcija === 'izvestaji' && <AdminIzvestaji />}
     </div>
   )

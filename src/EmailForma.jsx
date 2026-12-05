@@ -20,15 +20,22 @@ export default function EmailForma({
   const [dodatniEmail, setDodatniEmail] = useState('')
   const [saljem, setSaljem] = useState(false)
   const [poruka, setPoruka] = useState(null)
+  const [greskaUcitanosti, setGreskaUcitanosti] = useState(null)
 
   useEffect(() => {
     async function ucitajPrimaoce() {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('email_primaoci')
         .select('*')
         .eq('aktivan', true)
         .order('naziv')
-      if (data) setPrimaoci(data)
+      if (error) {
+        setGreskaUcitanosti(error.message)
+        setPrimaoci([])
+      } else {
+        setGreskaUcitanosti(null)
+        setPrimaoci(data || [])
+      }
     }
     ucitajPrimaoce()
   }, [])
@@ -99,6 +106,12 @@ export default function EmailForma({
             </label>
           ))}
         </div>
+      )}
+
+      {greskaUcitanosti && (
+        <p style={{ color: '#b91c1c', fontSize: 13 }}>
+          Lista primaoca nije učitana: {greskaUcitanosti}
+        </p>
       )}
 
       <div style={{ marginBottom: 12 }}>

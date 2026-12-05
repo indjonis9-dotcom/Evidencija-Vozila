@@ -1,11 +1,6 @@
-import { useState } from 'react'
-import emailjs from '@emailjs/browser'
+import EmailForma from './EmailForma'
 
 export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvori }) {
-  const [email, setEmail] = useState('')
-  const [saljem, setSaljem] = useState(false)
-  const [poruka, setPoruka] = useState(null)
-
   // Razdvoji ulaze i izlaze
   const ulazi = (ulaziIzlazi || []).filter(u => u.tip_unosa === 'ulaz')
   const izlazi = (ulaziIzlazi || []).filter(u => u.tip_unosa === 'izlaz')
@@ -50,72 +45,17 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
     window.print()
   }
 
-  const handlePosaljiEmail = async () => {
-    if (!email.trim()) {
-      setPoruka('❌ Unesi email adresu.')
-      return
-    }
+  const tekstPopis = (popis || []).map((v, i) =>
+    `${i + 1}. ${v.tablica} | ${v.tip_vozila} | ${v.firme?.naziv || '-'} | ${v.kategorija}${v.napomena ? ' | ' + v.napomena : ''}`
+  ).join('\n')
 
-    if ((!popis || popis.length === 0) && ulazi.length === 0 && izlazi.length === 0) {
-      setPoruka('❌ Nema podataka u izveštaju.')
-      return
-    }
+  const tekstUlazi = ulazi.map((v, i) =>
+    `${i + 1}. ${v.tablica} | ${v.tip_vozila} | ${v.firme?.naziv || '-'} | ${new Date(v.vreme).toLocaleTimeString('sr-RS')}`
+  ).join('\n')
 
-    setSaljem(true)
-    setPoruka(null)
-
-    try {
-      // Tekst popisa
-      const tekstPopis = (popis || []).map((v, i) =>
-        `${i + 1}. ${v.tablica} | ${v.tip_vozila} | ${v.firme?.naziv || '-'} | ${v.kategorija}${v.napomena ? ' | ' + v.napomena : ''}`
-      ).join('\n')
-
-      // Tekst ulaza
-      const tekstUlazi = ulazi.map((v, i) =>
-        `${i + 1}. ${v.tablica} | ${v.tip_vozila} | ${v.firme?.naziv || '-'} | ${new Date(v.vreme).toLocaleTimeString('sr-RS')}`
-      ).join('\n')
-
-      // Tekst izlaza
-      const tekstIzlazi = izlazi.map((v, i) =>
-        `${i + 1}. ${v.tablica} | ${v.tip_vozila} | ${v.firme?.naziv || '-'} | ${new Date(v.vreme).toLocaleTimeString('sr-RS')}`
-      ).join('\n')
-
-      const parametri = {
-        to_email: email.trim(),
-        datum: new Date(smena.vreme_pocetka).toLocaleDateString('sr-RS'),
-        portir: korisnik?.ime || 'Nepoznat',
-        broj_vozila: popis?.length || 0,
-        lista: tekstPopis || '(nema popisanih vozila)',
-        po_firmama: tekstPoFirmama || '(nema pregleda po firmama i tipovima)',
-        prekoracenja: tekstPrekoracenja,
-        broj_ulaza: ulazi.length,
-        ulazi: tekstUlazi || '(nema ulaza)',
-        broj_izlaza: izlazi.length,
-        izlazi: tekstIzlazi || '(nema izlaza)',
-      }
-
-      console.log('EmailJS parametri:', parametri)
-
-      const rezultat = await emailjs.send(
-        'service_dwa4e2l',
-        'template_ylx64zh',
-        parametri,
-        'g65RsfyWa79puX1Ea'
-      )
-
-      if (rezultat.status === 200) {
-        setPoruka('✅ Email je poslat!')
-        setEmail('')
-      } else {
-        setPoruka('⚠️ Nešto nije u redu: ' + JSON.stringify(rezultat))
-      }
-    } catch (e) {
-      console.error('EmailJS greška:', e)
-      setPoruka('❌ Greška: ' + (e.text || e.message || JSON.stringify(e)))
-    }
-
-    setSaljem(false)
-  }
+  const tekstIzlazi = izlazi.map((v, i) =>
+    `${i + 1}. ${v.tablica} | ${v.tip_vozila} | ${v.firme?.naziv || '-'} | ${new Date(v.vreme).toLocaleTimeString('sr-RS')}`
+  ).join('\n')
 
   return (
     <div style={{ padding: 20, maxWidth: 800, margin: 'auto' }}>
@@ -272,27 +212,19 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
         </button>
       </div>
 
-      {/* Email sekcija */}
-      <div style={{ marginTop: 20, padding: 15, border: '1px solid #ddd', borderRadius: 8 }} className="no-print">
-        <h3>Pošalji na email</h3>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <input
-            type="email"
-            placeholder="email@primer.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            style={{ flex: 1, padding: 8 }}
-          />
-          <button
-            onClick={handlePosaljiEmail}
-            disabled={saljem}
-            style={{ padding: '10px 20px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}
-          >
-            {saljem ? 'Šaljem...' : '📧 Pošalji'}
-          </button>
-        </div>
-        {poruka && <p style={{ marginTop: 10 }}>{poruka}</p>}
-      </div>
+      <EmailForma
+        subject={`Izveštaj smene — ${new Date(smena.vreme_pocetka).toLocaleDateString('sr-RS')}`}
+        datum={new Date(smena.vreme_pocetka).toLocaleDateString('sr-RS')}
+        portir={korisnik?.ime || 'Nepoznat'}
+        brojVozila={popis?.length || 0}
+        sadrzaj={`Popis:\n${tekstPopis || '(nema popisanih vozila)'}\n\nPo firmama:\n${tekstPoFirmama || '(nema pregleda po firmama i tipovima)'}`}
+        brojUlaza={ulazi.length}
+        ulazi={tekstUlazi}
+        brojIzlaza={izlazi.length}
+        izlazi={tekstIzlazi}
+        poFirmama={tekstPoFirmama}
+        prekoracenja={tekstPrekoracenja}
+      />
     </div>
   )
 }
