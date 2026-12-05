@@ -41,6 +41,7 @@ function tabStyle(aktivan) {
 function DnevniIzvestaj() {
   const [datum, setDatum] = useState(() => new Date().toISOString().slice(0, 10))
   const [unosi, setUnosi] = useState([])
+  const [statistikaFirmi, setStatistikaFirmi] = useState([])
   const [greska, setGreska] = useState(null)
   const [ucitavam, setUcitavam] = useState(false)
   const [filterTip, setFilterTip] = useState('svi')
@@ -50,10 +51,19 @@ function DnevniIzvestaj() {
     setGreska(null)
     setUcitavam(true)
     setUnosi([])
+    setStatistikaFirmi([])
+
     try {
       const pocetak = `${datum}T00:00:00`
       const kraj = new Date(new Date(datum).getTime() + 24 * 60 * 60 * 1000).toISOString()
 
+      // 1. Učitaj sve firme zbog kvote mesta (broj_mesta)
+      const { data: firmeData, error: errFirme } = await supabase
+        .from('firme')
+        .select('id, naziv, broj_mesta, kategorija')
+      if (errFirme) throw errFirme
+
+      // 2. Učitaj unose za izabrani dan
       let query = supabase
         .from('evidencija')
         .select('*, firme(naziv), korisnici(ime)')
@@ -66,7 +76,74 @@ function DnevniIzvestaj() {
 
       const { data, error } = await query
       if (error) throw error
-      setUnosi(data || [])
+      const ucitaniUnosi = data || []
+      setUnosi(ucitaniUnosi)
+
+      // 3. Izračunaj pregled po firmama i prekoračenja tog dana (na osnovu popisa)
+      const mapa = {}
+      for (const f of (firmeData || [])) {
+        if (f.broj_mesta !== null && f.broj_mesta !== undefined) {
+          mapa[f.id] = {
+            id: f.id,
+            naziv: f.naziv,
+            dozvoljeno: f.broj_mesta,
+            mesecniTeretni: new Set(),
+            putnicka: new Set(),
+            dnevna: new Set(),
+            ostala: new Set()
+          }
+        }
+      }
+
+      const popisUnosi = ucitaniUnosi.filter(u => u.tip_unosa === 'popis')
+      for (const v of popisUnosi) {
+        const fId = v.firma_id || 'bez_firme'
+        const fNaziv = v.firme?.naziv || 'Bez firme / Ostali'
+
+        if (!mapa[fId]) {
+          const nadjena = (firmeData || []).find(x => x.id === fId)
+          mapa[fId] = {
+            id: fId,
+            naziv: fNaziv,
+            dozvoljeno: nadjena?.broj_mesta ?? null,
+            mesecniTeretni: new Set(),
+            putnicka: new Set(),
+            dnevna: new Set(),
+            ostala: new Set()
+          }
+        }
+
+        if (v.tip_vozila === 'putnicko') {
+          mapa[fId].putnicka.add(v.tablica)
+        } else if (v.kategorija === 'dnevni') {
+          mapa[fId].dnevna.add(v.tablica)
+        } else if (v.kategorija === 'mesecni' && ['kamion', 'kombi', 'autobus'].includes(v.tip_vozila)) {
+          mapa[fId].mesecniTeretni.add(v.tablica)
+        } else {
+          mapa[fId].ostala.add(v.tablica)
+        }
+      }
+
+      const rezStatistika = Object.values(mapa)
+        .filter(f => f.mesecniTeretni.size > 0 || f.putnicka.size > 0 || f.dnevna.size > 0 || f.ostala.size > 0)
+        .map(f => {
+          const brMes = f.mesecniTeretni.size
+          const brPut = f.putnicka.size
+          const brDnev = f.dnevna.size
+          const prek = (f.dozvoljeno !== null && brMes > f.dozvoljeno) ? (brMes - f.dozvoljeno) : 0
+          return {
+            id: f.id,
+            naziv: f.naziv,
+            dozvoljeno: f.dozvoljeno,
+            mesecni: brMes,
+            putnicka: brPut,
+            dnevna: brDnev,
+            prekoracenje: prek
+          }
+        })
+        .sort((a, b) => b.prekoracenje - a.prekoracenje || a.naziv.localeCompare(b.naziv))
+
+      setStatistikaFirmi(rezStatistika)
     } catch (e) {
       setGreska(e.message)
     }
@@ -75,12 +152,30 @@ function DnevniIzvestaj() {
 
   const handleStampa = () => window.print()
 
-  const pripremiTekst = () => {
-    if (unosi.length === 0) return ''
-    return unosi.map(u =>
-      `${new Date(u.vreme).toLocaleTimeString('sr-RS')} | ${u.tip_unosa} | ${u.tablica} | ${u.tip_vozila} | ${u.firme?.naziv || '-'} | ${u.korisnici?.ime || '-'}`
-    ).join('\n')
-  }
+  const popisLista = unosi.filter(u => u.tip_unosa === 'popis')
+  const ulaziLista = unosi.filter(u => u.tip_unosa === 'ulaz')
+  const izlaziLista = unosi.filter(u => u.tip_unosa === 'izlaz')
+  const prekoracenjaDanas = statistikaFirmi.filter(f => f.prekoracenje > 0)
+
+  const tekstPopis = popisLista.map((u, i) =>
+    `${i + 1}. ${u.tablica} | ${u.tip_vozila} | ${u.firme?.naziv || '-'} | ${u.kategorija}`
+  ).join('\n')
+
+  const tekstUlazi = ulaziLista.map((u, i) =>
+    `${i + 1}. ${u.tablica} | ${u.tip_vozila} | ${u.firme?.naziv || '-'} | ${new Date(u.vreme).toLocaleTimeString('sr-RS')}`
+  ).join('\n')
+
+  const tekstIzlazi = izlaziLista.map((u, i) =>
+    `${i + 1}. ${u.tablica} | ${u.tip_vozila} | ${u.firme?.naziv || '-'} | ${new Date(u.vreme).toLocaleTimeString('sr-RS')}`
+  ).join('\n')
+
+  const tekstPoFirmama = statistikaFirmi.map(f =>
+    `• ${f.naziv}: Mesečna=${f.mesecni}${f.dozvoljeno !== null ? '/' + f.dozvoljeno : ''} | Putnička=${f.putnicka} | Dnevna=${f.dnevna}${f.prekoracenje > 0 ? ' | ⚠️ PREKORAČENJE: +' + f.prekoracenje : ''}`
+  ).join('\n')
+
+  const tekstPrekoracenja = prekoracenjaDanas.length > 0
+    ? prekoracenjaDanas.map(f => `⚠️ ${f.naziv}: ${f.mesecni} vozila (dozvoljeno ${f.dozvoljeno}) -> PREKORAČENJE +${f.prekoracenje}`).join('\n')
+    : '✅ Nema prekoračenja za ovaj dan.'
 
   return (
     <div>
@@ -109,7 +204,37 @@ function DnevniIzvestaj() {
       {greska && <p style={{ color: 'red' }}>{greska}</p>}
       {unosi.length > 0 && (
         <>
-          <p><strong>Ukupno:</strong> {unosi.length}</p>
+          {statistikaFirmi.length > 0 && (
+            <div style={{ marginBottom: 25 }}>
+              <h4>🏢 Pregled po firmama i prekoračenja ({datum})</h4>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ backgroundColor: '#e0e7ff' }}>
+                    <th style={th}>Firma</th>
+                    <th style={{ ...th, textAlign: 'center' }}>Mesečna (teretna)</th>
+                    <th style={{ ...th, textAlign: 'center' }}>Putnička</th>
+                    <th style={{ ...th, textAlign: 'center' }}>Dnevna</th>
+                    <th style={{ ...th, textAlign: 'center' }}>Prekoračenje</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {statistikaFirmi.map(f => (
+                    <tr key={f.id} style={{ backgroundColor: f.prekoracenje > 0 ? '#fef2f2' : 'white' }}>
+                      <td style={td}><strong>{f.naziv}</strong></td>
+                      <td style={{ ...td, textAlign: 'center' }}>{f.mesecni} {f.dozvoljeno !== null ? `/ ${f.dozvoljeno}` : ''}</td>
+                      <td style={{ ...td, textAlign: 'center' }}>{f.putnicka}</td>
+                      <td style={{ ...td, textAlign: 'center' }}>{f.dnevna}</td>
+                      <td style={{ ...td, textAlign: 'center', color: f.prekoracenje > 0 ? '#dc2626' : '#16a34a', fontWeight: 'bold' }}>
+                        {f.prekoracenje > 0 ? `+${f.prekoracenje}` : 'OK'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <p><strong>Ukupno unosa:</strong> {unosi.length}</p>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ backgroundColor: '#eee' }}>
@@ -118,40 +243,7 @@ function DnevniIzvestaj() {
                 <th style={th}>Tablica</th>
                 <th style={th}>Tip vozila</th>
                 <th style={th}>Firma</th>
-                <th style={th}>Portir</th>
-              </tr>
-            </thead>
-            <tbody>
-              {unosi.map((u) => (
-                <tr key={u.id}>
-                  <td style={td}>{new Date(u.vreme).toLocaleTimeString('sr-RS')}</td>
-                  <td style={td}><span style={{ color: u.tip_unosa === 'popis' ? '#2563eb' : u.tip_unosa === 'ulaz' ? '#16a34a' : '#dc2626', fontWeight: 'bold' }}>{u.tip_unosa}</span></td>
-                  <td style={td}><strong>{u.tablica}</strong></td>
-                  <td style={td}>{u.tip_vozila}</td>
-                  <td style={td}>{u.firme?.naziv || '-'}</td>
-                  <td style={td}>{u.korisnici?.ime || '-'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <div style={{ marginTop: 20, display: 'flex', gap: 10 }} className="no-print">
-            <button onClick={handleStampa} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-              🖨️ Štampaj
-            </button>
-          </div>
-
-          <EmailForma
-            subject={`Dnevni izveštaj — ${datum}`}
-            sadrzaj={`Dnevni izveštaj za ${datum}\n\n${pripremiTekst()}`}
-          />
-        </>
-      )}
-      {!ucitavam && unosi.length === 0 && !greska && <p style={{ color: '#666' }}>Klikni „Prikaži".</p>}
-    </div>
-  )
-}
-
+```jsx
 // ============ PO FIRMAMA ============
 function FirmeIzvestaj() {
   const [mesec, setMesec] = useState(() => {
@@ -218,8 +310,8 @@ function FirmeIzvestaj() {
 
   const pripremiTekst = () => {
     if (podaci.length === 0) return ''
-    return podaci.map(p =>
-      `${p.naziv} | kat: ${p.kategorija} | mesta: ${p.broj_mesta || '-'} | popis: ${p.popis} | jedinstv: ${p.jedinstvene} | mesta vozila: ${p.mesta_vozila} | prekorač: ${p.prekoracenje} | ulaz: ${p.ulaz} | izlaz: ${p.izlaz}`
+    return podaci.map(r =>
+      `${r.naziv} | mesta: ${r.broj_mesta || '-'} | teretna: ${r.mesta_vozila} | prekoračenje: ${r.prekoracenje} | ulaz: ${r.ulaz} | izlaz: ${r.izlaz}`
     ).join('\n')
   }
 
@@ -241,53 +333,47 @@ function FirmeIzvestaj() {
       </div>
 
       {greska && <p style={{ color: 'red' }}>{greska}</p>}
-
       {podaci.length > 0 && (
         <>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ backgroundColor: '#eee' }}>
                 <th style={th}>Firma</th>
-                <th style={th}>Kat.</th>
                 <th style={th}>Mesta</th>
-                <th style={th}>Popis</th>
-                <th style={th}>Jedinstv.</th>
-                <th style={th}>Mesta vozila</th>
-                <th style={th}>Prekorač.</th>
+                <th style={th}>Teretna</th>
+                <th style={th}>Prekoračenje</th>
                 <th style={th}>Ulaz</th>
                 <th style={th}>Izlaz</th>
               </tr>
             </thead>
             <tbody>
-              {podaci.map((p, i) => (
-                <tr key={i}>
-                  <td style={td}><strong>{p.naziv}</strong></td>
-                  <td style={td}>{p.kategorija}</td>
-                  <td style={td}>{p.broj_mesta || '-'}</td>
-                  <td style={td}>{p.popis}</td>
-                  <td style={td}>{p.jedinstvene}</td>
-                  <td style={td}>{p.mesta_vozila}</td>
-                  <td style={{ ...td, color: p.prekoracenje > 0 ? 'red' : 'inherit', fontWeight: p.prekoracenje > 0 ? 'bold' : 'normal' }}>{p.prekoracenje}</td>
-                  <td style={td}>{p.ulaz}</td>
-                  <td style={td}>{p.izlaz}</td>
+              {podaci.map((r) => (
+                <tr key={r.naziv}>
+                  <td style={td}><strong>{r.naziv}</strong></td>
+                  <td style={td}>{r.broj_mesta || '-'}</td>
+                  <td style={td}>{r.mesta_vozila}</td>
+                  <td style={{ ...td, color: r.prekoracenje > 0 ? 'red' : 'green', fontWeight: 'bold' }}>{r.prekoracenje}</td>
+                  <td style={td}>{r.ulaz}</td>
+                  <td style={td}>{r.izlaz}</td>
                 </tr>
               ))}
             </tbody>
           </table>
 
-          <div style={{ marginTop: 20, display: 'flex', gap: 10 }} className="no-print">
+          <div style={{ marginTop: 20 }} className="no-print">
             <button onClick={handleStampa} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
               🖨️ Štampaj
             </button>
           </div>
 
           <EmailForma
-            subject={`Izveštaj po firmama — ${mesec}`}
-            sadrzaj={`Izveštaj po firmama za ${mesec}\n\n${pripremiTekst()}`}
+            subject={`Mesečni izveštaj po firmama — ${mesec}`}
+            datum={mesec}
+            portir="Admin izveštaj"
+            sadrzaj={pripremiTekst()}
           />
         </>
       )}
-      {!ucitavam && podaci.length === 0 && !greska && <p style={{ color: '#666' }}>Nema podataka. Klikni „Prikaži".</p>}
     </div>
   )
 }
@@ -420,141 +506,3 @@ function VozilaIzvestaj() {
           </table>
 
           <div style={{ marginTop: 20, display: 'flex', gap: 10 }} className="no-print">
-            <button onClick={handleStampa} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-              🖨️ Štampaj
-            </button>
-          </div>
-
-          <EmailForma
-            subject={`Izveštaj po vozilima — ${odDatuma} do ${doDatuma}`}
-            sadrzaj={`Izveštaj po vozilima od ${odDatuma} do ${doDatuma}\n\n${pripremiTekst()}`}
-          />
-        </>
-      )}
-      {!ucitavam && podaci.length === 0 && !greska && <p style={{ color: '#666' }}>Klikni „Prikaži".</p>}
-    </div>
-  )
-}
-
-// ============ MESEČNI SUMARNI ============
-function MesecniIzvestaj() {
-  const [mesec, setMesec] = useState(() => {
-    const d = new Date()
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-  })
-  const [podaci, setPodaci] = useState(null)
-  const [greska, setGreska] = useState(null)
-  const [ucitavam, setUcitavam] = useState(false)
-
-  const handleUcitaj = async () => {
-    setGreska(null)
-    setUcitavam(true)
-    setPodaci(null)
-    try {
-      const [godina, m] = mesec.split('-').map(Number)
-      const pocetak = new Date(godina, m - 1, 1).toISOString()
-      const kraj = new Date(godina, m, 1).toISOString()
-
-      const { data, error } = await supabase
-        .from('evidencija')
-        .select('tip_unosa, tip_vozila, tablica, kategorija')
-        .gte('vreme', pocetak)
-        .lt('vreme', kraj)
-      if (error) throw error
-
-      const ukupno = data.length
-      const popis = data.filter(e => e.tip_unosa === 'popis').length
-      const ulaz = data.filter(e => e.tip_unosa === 'ulaz').length
-      const izlaz = data.filter(e => e.tip_unosa === 'izlaz').length
-
-      const poTipu = {
-        kamion: data.filter(e => e.tip_vozila === 'kamion').length,
-        kombi: data.filter(e => e.tip_vozila === 'kombi').length,
-        putnicko: data.filter(e => e.tip_vozila === 'putnicko').length,
-        autobus: data.filter(e => e.tip_vozila === 'autobus').length,
-      }
-      const poKategoriji = {
-        mesecni: data.filter(e => e.kategorija === 'mesecni').length,
-        dnevni: data.filter(e => e.kategorija === 'dnevni').length,
-        gost: data.filter(e => e.kategorija === 'gost').length,
-        utovar_istovar: data.filter(e => e.kategorija === 'utovar_istovar').length,
-      }
-      const jedinstveneTablice = new Set(data.map(e => e.tablica)).size
-
-      setPodaci({ ukupno, popis, ulaz, izlaz, poTipu, poKategoriji, jedinstveneTablice })
-    } catch (e) {
-      setGreska(e.message)
-    }
-    setUcitavam(false)
-  }
-
-  const handleStampa = () => window.print()
-
-  const pripremiTekst = () => {
-    if (!podaci) return ''
-    return `Mesečni izveštaj za ${mesec}\n\nUkupno unosa: ${podaci.ukupno}\nJedinstvenih vozila: ${podaci.jedinstveneTablice}\n\nPo tipu unosa:\n- Popis: ${podaci.popis}\n- Ulaz: ${podaci.ulaz}\n- Izlaz: ${podaci.izlaz}\n\nPo tipu vozila:\n- Kamion: ${podaci.poTipu.kamion}\n- Kombi: ${podaci.poTipu.kombi}\n- Putničko: ${podaci.poTipu.putnicko}\n- Autobus: ${podaci.poTipu.autobus}\n\nPo kategoriji:\n- Mesečni: ${podaci.poKategoriji.mesecni}\n- Dnevni: ${podaci.poKategoriji.dnevni}\n- Gost: ${podaci.poKategoriji.gost}\n- Utovar/Istovar: ${podaci.poKategoriji.utovar_istovar}`
-  }
-
-  return (
-    <div>
-      <div style={{ marginBottom: 20, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }} className="no-print">
-        <label><strong>Mesec:</strong></label>
-        <input type="month" value={mesec} onChange={(e) => setMesec(e.target.value)} style={{ padding: 8 }} />
-        <button onClick={handleUcitaj} disabled={ucitavam} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-          {ucitavam ? 'Učitavam...' : 'Prikaži'}
-        </button>
-      </div>
-
-      {greska && <p style={{ color: 'red' }}>{greska}</p>}
-
-      {podaci && (
-        <>
-          <div id="izvestaj-za-stampu">
-            <h3>Mesečni izveštaj — {mesec}</h3>
-            <p><strong>Ukupno unosa:</strong> {podaci.ukupno}</p>
-            <p><strong>Jedinstvenih vozila:</strong> {podaci.jedinstveneTablice}</p>
-
-            <h4>Po tipu unosa</h4>
-            <ul>
-              <li>Popis: {podaci.popis}</li>
-              <li>Ulaz: {podaci.ulaz}</li>
-              <li>Izlaz: {podaci.izlaz}</li>
-            </ul>
-
-            <h4>Po tipu vozila</h4>
-            <ul>
-              <li>Kamion: {podaci.poTipu.kamion}</li>
-              <li>Kombi: {podaci.poTipu.kombi}</li>
-              <li>Putničko: {podaci.poTipu.putnicko}</li>
-              <li>Autobus: {podaci.poTipu.autobus}</li>
-            </ul>
-
-            <h4>Po kategoriji</h4>
-            <ul>
-              <li>Mesečni: {podaci.poKategoriji.mesecni}</li>
-              <li>Dnevni: {podaci.poKategoriji.dnevni}</li>
-              <li>Gost: {podaci.poKategoriji.gost}</li>
-              <li>Utovar/Istovar: {podaci.poKategoriji.utovar_istovar}</li>
-            </ul>
-          </div>
-
-          <div style={{ marginTop: 20, display: 'flex', gap: 10 }} className="no-print">
-            <button onClick={handleStampa} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-              🖨️ Štampaj
-            </button>
-          </div>
-
-          <EmailForma
-            subject={`Mesečni izveštaj — ${mesec}`}
-            sadrzaj={pripremiTekst()}
-          />
-        </>
-      )}
-      {!ucitavam && !podaci && !greska && <p style={{ color: '#666' }}>Klikni „Prikaži".</p>}
-    </div>
-  )
-}
-
-// Stilovi
-const th = { border: '1px solid #ccc', padding: 6, textAlign: 'left' }
-const td = { border: '1px solid #ccc', padding: 6 }
