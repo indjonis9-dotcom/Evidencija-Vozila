@@ -585,31 +585,90 @@ function MesecniIzvestaj() {
 
       const { data, error } = await supabase
         .from('evidencija')
-        .select('tip_unosa, tip_vozila, tablica, kategorija')
+        .select('firma_id, tip_unosa, tip_vozila, tablica, kategorija, vreme, firme(naziv, broj_mesta, kategorija)')
         .gte('vreme', pocetak)
         .lt('vreme', kraj)
       if (error) throw error
 
-      const ukupno = data.length
-      const popis = data.filter(e => e.tip_unosa === 'popis').length
-      const ulaz = data.filter(e => e.tip_unosa === 'ulaz').length
-      const izlaz = data.filter(e => e.tip_unosa === 'izlaz').length
-
-      const poTipu = {
-        kamion: data.filter(e => e.tip_vozila === 'kamion').length,
-        kombi: data.filter(e => e.tip_vozila === 'kombi').length,
-        putnicko: data.filter(e => e.tip_vozila === 'putnicko').length,
-        autobus: data.filter(e => e.tip_vozila === 'autobus').length,
+      const grupe = new Map()
+      for (const zapis of data || []) {
+        const firmaId = zapis.firma_id || 'bez-firme'
+        if (!grupe.has(firmaId)) {
+          grupe.set(firmaId, {
+            id: firmaId,
+            naziv: zapis.firme?.naziv || 'Bez firme / Ostali',
+            kategorijaFirme: zapis.firme?.kategorija || null,
+            brojMesta: zapis.firme?.broj_mesta ?? null,
+            unosi: [],
+          })
+        }
+        grupe.get(firmaId).unosi.push(zapis)
       }
-      const poKategoriji = {
-        mesecni: data.filter(e => e.kategorija === 'mesecni').length,
-        dnevni: data.filter(e => e.kategorija === 'dnevni').length,
-        gost: data.filter(e => e.kategorija === 'gost').length,
-        utovar_istovar: data.filter(e => e.kategorija === 'utovar_istovar').length,
-      }
-      const jedinstveneTablice = new Set(data.map(e => e.tablica)).size
 
-      setPodaci({ ukupno, popis, ulaz, izlaz, poTipu, poKategoriji, jedinstveneTablice })
+      const firme = [...grupe.values()].map(firma => {
+        const popisi = firma.unosi.filter(z => z.tip_unosa === 'popis')
+        const ulazi = firma.unosi.filter(z => z.tip_unosa === 'ulaz')
+        const izlazi = firma.unosi.filter(z => z.tip_unosa === 'izlaz')
+        const vozila = new Map()
+        const poTipu = {}
+        const poKategoriji = {}
+        const poDanu = new Map()
+
+        for (const zapis of popisi) {
+          const tablica = zapis.tablica || 'NEPOZNATO'
+          if (!vozila.has(tablica)) {
+            vozila.set(tablica, {
+              tablica,
+              tip: zapis.tip_vozila || 'Nepoznat tip',
+              kategorija: zapis.kategorija || 'Bez kategorije',
+              brojPopisa: 0,
+            })
+          }
+          vozila.get(tablica).brojPopisa += 1
+          const tip = zapis.tip_vozila || 'Nepoznat tip'
+          const kategorija = zapis.kategorija || 'Bez kategorije'
+          poTipu[tip] = (poTipu[tip] || 0) + 1
+          poKategoriji[kategorija] = (poKategoriji[kategorija] || 0) + 1
+
+          if (firma.brojMesta !== null && ['kamion', 'kombi', 'autobus'].includes(tip) && kategorija === 'mesecni') {
+            const dan = zapis.vreme?.slice(0, 10)
+            if (dan) {
+              if (!poDanu.has(dan)) poDanu.set(dan, new Set())
+              poDanu.get(dan).add(tablica)
+            }
+          }
+        }
+
+        const prekrseniDani = [...poDanu.entries()]
+          .map(([dan, tablice]) => ({
+            dan,
+            brojVozila: tablice.size,
+            prekoracenje: Math.max(0, tablice.size - firma.brojMesta),
+          }))
+          .filter(dan => dan.prekoracenje > 0)
+          .sort((a, b) => a.dan.localeCompare(b.dan))
+
+        return {
+          ...firma,
+          popis: popisi.length,
+          ulaz: ulazi.length,
+          izlaz: izlazi.length,
+          vozila: [...vozila.values()].sort((a, b) => a.tablica.localeCompare(b.tablica, 'sr')),
+          poTipu,
+          poKategoriji,
+          prekrseniDani,
+          maxTeretnih: Math.max(0, ...[...poDanu.values()].map(tablice => tablice.size)),
+          ukupnoPrekoracenje: prekrseniDani.reduce((suma, dan) => suma + dan.prekoracenje, 0),
+        }
+      }).sort((a, b) => a.naziv.localeCompare(b.naziv, 'sr'))
+
+      const ukupno = (data || []).length
+      const popis = (data || []).filter(e => e.tip_unosa === 'popis').length
+      const ulaz = (data || []).filter(e => e.tip_unosa === 'ulaz').length
+      const izlaz = (data || []).filter(e => e.tip_unosa === 'izlaz').length
+      const jedinstveneTablice = new Set((data || []).filter(e => e.tablica).map(e => e.tablica)).size
+
+      setPodaci({ ukupno, popis, ulaz, izlaz, jedinstveneTablice, firme })
     } catch (e) {
       setGreska(e.message)
     }
@@ -620,7 +679,19 @@ function MesecniIzvestaj() {
 
   const pripremiTekst = () => {
     if (!podaci) return ''
-    return `Ukupno unosa: ${podaci.ukupno}\nJedinstvenih vozila: ${podaci.jedinstveneTablice}\n\nPo tipu unosa:\n- Popis: ${podaci.popis}\n- Ulaz: ${podaci.ulaz}\n- Izlaz: ${podaci.izlaz}\n\nPo tipu vozila:\n- Kamion: ${podaci.poTipu.kamion}\n- Kombi: ${podaci.poTipu.kombi}\n- Putničko: ${podaci.poTipu.putnicko}\n- Autobus: ${podaci.poTipu.autobus}\n\nPo kategoriji:\n- Mesečni: ${podaci.poKategoriji.mesecni}\n- Dnevni: ${podaci.poKategoriji.dnevni}\n- Gost: ${podaci.poKategoriji.gost}\n- Utovar/Istovar: ${podaci.poKategoriji.utovar_istovar}`
+    const detaljiFirmi = podaci.firme.map(firma => {
+      const listaVozila = firma.vozila.map(v =>
+        `  ${v.tablica} | ${v.tip} | ${v.kategorija} | popisana ${v.brojPopisa}x`
+      ).join('\n') || '  (nema vozila na popisu)'
+      const prekrseniDani = firma.prekrseniDani.map(d =>
+        `  ${d.dan}: ${d.brojVozila} vozila, prekoračenje +${d.prekoracenje}`
+      ).join('\n') || '  Nema prekoračenja'
+      const poTipu = Object.entries(firma.poTipu).map(([tip, broj]) => `${tip}: ${broj}`).join(', ') || '-'
+      const poKategoriji = Object.entries(firma.poKategoriji).map(([kategorija, broj]) => `${kategorija}: ${broj}`).join(', ') || '-'
+      return `${firma.naziv} | kategorija firme: ${firma.kategorijaFirme || '-'} | dozvoljeno mesta: ${firma.brojMesta ?? '-'}\nPopis: ${firma.popis} | Ulaz: ${firma.ulaz} | Izlaz: ${firma.izlaz}\nPo tipu vozila: ${poTipu}\nPo kategoriji: ${poKategoriji}\nVozila:\n${listaVozila}\nPrekoračenja po danima:\n${prekrseniDani}`
+    }).join('\n\n')
+
+    return `Mesečni izveštaj: ${mesec}\nUkupno unosa: ${podaci.ukupno}\nJedinstvenih tablica u svim unosima: ${podaci.jedinstveneTablice}\nPopis: ${podaci.popis} | Ulaz: ${podaci.ulaz} | Izlaz: ${podaci.izlaz}\n\nPREGLED PO FIRMAMA\n\n${detaljiFirmi || '(nema podataka za izabrani mesec)'}`
   }
 
   return (
@@ -637,12 +708,84 @@ function MesecniIzvestaj() {
       {podaci && (
         <>
           <div style={{ padding: 15, border: '1px solid #ddd', borderRadius: 8, marginBottom: 20 }}>
+            <h4 style={{ marginTop: 0 }}>Zbirno za {mesec}</h4>
             <p><strong>Ukupno unosa:</strong> {podaci.ukupno}</p>
             <p><strong>Jedinstvenih vozila:</strong> {podaci.jedinstveneTablice}</p>
             <p><strong>Popis:</strong> {podaci.popis} | <strong>Ulaz:</strong> {podaci.ulaz} | <strong>Izlaz:</strong> {podaci.izlaz}</p>
-            <p><strong>Kamion:</strong> {podaci.poTipu.kamion} | <strong>Kombi:</strong> {podaci.poTipu.kombi} | <strong>Putničko:</strong> {podaci.poTipu.putnicko} | <strong>Autobus:</strong> {podaci.poTipu.autobus}</p>
-            <p><strong>Mesečni:</strong> {podaci.poKategoriji.mesecni} | <strong>Dnevni:</strong> {podaci.poKategoriji.dnevni} | <strong>Gost:</strong> {podaci.poKategoriji.gost} | <strong>Utovar/Istovar:</strong> {podaci.poKategoriji.utovar_istovar}</p>
           </div>
+
+          <h4>Pregled po firmama ({podaci.firme.length})</h4>
+          {podaci.firme.length === 0 ? (
+            <p>Nema podataka za izabrani mesec.</p>
+          ) : podaci.firme.map(firma => (
+            <section key={firma.id} style={{ padding: 15, border: '1px solid #ddd', borderRadius: 8, marginBottom: 15, breakInside: 'avoid' }}>
+              <h4 style={{ marginTop: 0, marginBottom: 8 }}>{firma.naziv}</h4>
+              <p style={{ margin: '6px 0' }}>
+                <strong>Kategorija:</strong> {firma.kategorijaFirme || '-'}{' | '}
+                <strong>Dozvoljeno mesta:</strong> {firma.brojMesta ?? '-'}{' | '}
+                <strong>Popis:</strong> {firma.popis}{' | '}
+                <strong>Ulazi:</strong> {firma.ulaz}{' | '}
+                <strong>Izlazi:</strong> {firma.izlaz}
+              </p>
+              <p style={{ margin: '6px 0' }}>
+                <strong>Popis po tipu:</strong>{' '}
+                {Object.entries(firma.poTipu).map(([tip, broj]) => `${tip}: ${broj}`).join(' | ') || '-'}
+              </p>
+              <p style={{ margin: '6px 0' }}>
+                <strong>Popis po kategoriji:</strong>{' '}
+                {Object.entries(firma.poKategoriji).map(([kategorija, broj]) => `${kategorija}: ${broj}`).join(' | ') || '-'}
+              </p>
+              {firma.brojMesta !== null && (
+                <p style={{ margin: '6px 0', color: firma.ukupnoPrekoracenje > 0 ? '#b91c1c' : '#166534' }}>
+                  <strong>Teretna mesečna vozila — maksimum u jednom danu:</strong> {firma.maxTeretnih} / {firma.brojMesta}
+                  {firma.ukupnoPrekoracenje > 0
+                    ? ` | prekoračenje kroz mesec: ${firma.ukupnoPrekoracenje} vozilo-dana`
+                    : ' | nema prekoračenja'}
+                </p>
+              )}
+              <details style={{ marginTop: 10 }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 'bold' }}>Vozila na popisu ({firma.vozila.length} jedinstvenih tablica)</summary>
+                {firma.vozila.length === 0 ? (
+                  <p>Nema vozila na popisu.</p>
+                ) : (
+                  <div style={{ overflowX: 'auto', marginTop: 8 }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                      <thead>
+                        <tr style={{ backgroundColor: '#f3f4f6' }}>
+                          <th style={th}>Tablica</th>
+                          <th style={th}>Tip vozila</th>
+                          <th style={th}>Kategorija</th>
+                          <th style={th}>Broj popisa</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {firma.vozila.map(vozilo => (
+                          <tr key={vozilo.tablica}>
+                            <td style={td}><strong>{vozilo.tablica}</strong></td>
+                            <td style={td}>{vozilo.tip}</td>
+                            <td style={td}>{vozilo.kategorija}</td>
+                            <td style={td}>{vozilo.brojPopisa}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </details>
+              {firma.prekrseniDani.length > 0 && (
+                <details style={{ marginTop: 10 }}>
+                  <summary style={{ cursor: 'pointer', color: '#b91c1c', fontWeight: 'bold' }}>
+                    Prekoračenja ({firma.prekrseniDani.length} dana)
+                  </summary>
+                  <ul>
+                    {firma.prekrseniDani.map(dan => (
+                      <li key={dan.dan}>{dan.dan}: {dan.brojVozila} vozila, prekoračenje +{dan.prekoracenje}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </section>
+          ))}
 
           <div style={{ marginBottom: 20 }} className="no-print">
             <button onClick={handleStampa} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
@@ -651,7 +794,7 @@ function MesecniIzvestaj() {
           </div>
 
           <EmailForma
-            subject={`Mesečni sumarni izveštaj — ${mesec}`}
+            subject={`Mesečni izveštaj po firmama — ${mesec}`}
             datum={mesec}
             portir="Admin izveštaj"
             brojVozila={podaci.jedinstveneTablice}
