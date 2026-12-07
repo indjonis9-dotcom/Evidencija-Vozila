@@ -1,5 +1,12 @@
 # React + Vite
 
+## Dnevna vozila
+
+Pre korišćenja ekrana „Dnevna vozila“, primeniti SQL migraciju
+`supabase/migrations/20261207111500_dnevna_vozila_status.sql` u Supabase SQL Editor-u.
+Migracija pravi tabelu statusa, sinhronizuje je sa ulazima, izlazima i popisom i popunjava
+početna stanja iz postojeće evidencije.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

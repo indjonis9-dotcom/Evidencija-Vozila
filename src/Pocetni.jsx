@@ -5,6 +5,7 @@ import FormaFirma from './FormaFirma'
 import FormaNovoVozilo from './FormaNovoVozilo'
 import FormaUlazIzlaz from './FormaUlazIzlaz'
 import Izvestaj from './Izvestaj'
+import DnevnaVozila from './DnevnaVozila'
 import Prekoracenja from './Prekoracenja'
 import AdminPanel from './AdminPanel'
 import PretragaFirmi from './PretragaFirmi'
@@ -19,6 +20,7 @@ export default function Pocetni({ session, onOdjava }) {
   const [prikaziFormuVozila, setPrikaziFormuVozila] = useState(false)
   const [prikaziPrekoracenja, setPrikaziPrekoracenja] = useState(false)
   const [prikaziAdmin, setPrikaziAdmin] = useState(false)
+  const [prikaziDnevnaVozila, setPrikaziDnevnaVozila] = useState(false)
   const [popis, setPopis] = useState([])
   const [ulaziIzlazi, setUlaziIzlazi] = useState([])
   const [greska, setGreska] = useState(null)
@@ -239,6 +241,16 @@ export default function Pocetni({ session, onOdjava }) {
     )
   }
 
+  if (prikaziDnevnaVozila && smena) {
+    return (
+      <DnevnaVozila
+        smenaId={smena.id}
+        portirId={korisnik?.id}
+        onZatvori={() => setPrikaziDnevnaVozila(false)}
+      />
+    )
+  }
+
   if (prikaziPrekoracenja) {
     if (!jeAdmin) {
       return (
@@ -265,7 +277,7 @@ export default function Pocetni({ session, onOdjava }) {
 
   return (
     <div style={{ padding: 20, maxWidth: 600, margin: 'auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 20 }}>
         <div>
           <strong>{korisnik?.ime || session.user.email}</strong>
           {korisnik?.uloga && <span style={{ color: '#666' }}> ({korisnik.uloga})</span>}
@@ -326,9 +338,12 @@ export default function Pocetni({ session, onOdjava }) {
         <div style={{ marginTop: 30 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
             <h2>Smena u toku</h2>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               <button onClick={handlePocetniEkran} style={{ padding: '6px 12px', backgroundColor: '#6b7280', color: 'white', border: 'none', borderRadius: 6 }}>
                 Početni ekran
+              </button>
+              <button onClick={() => setPrikaziDnevnaVozila(true)} style={{ padding: '6px 12px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: 6 }}>
+                Dnevna vozila
               </button>
               <button onClick={() => setPrikaziIzvestajSmena(true)} style={{ padding: '6px 12px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6 }}>
                 Izveštaj smene
