@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
 import EmailForma from './EmailForma'
+import { ocistiTablicu } from './tablicaHelper'
 
 export default function AdminIzvestaji() {
   const [tab, setTab] = useState('dnevni')
@@ -46,6 +47,15 @@ function DnevniIzvestaj() {
   const [ucitavam, setUcitavam] = useState(false)
   const [filterTip, setFilterTip] = useState('svi')
   const [filterFirma, setFilterFirma] = useState('')
+  const [izmena, setIzmena] = useState(null)
+  const [formaIzmene, setFormaIzmene] = useState({
+    tablica: '',
+    firma_id: '',
+    tip_vozila: '',
+    kategorija: 'mesecni',
+    napomena: '',
+  })
+  const [cuvamIzmenu, setCuvamIzmenu] = useState(false)
 
   const handleUcitaj = async () => {
     setGreska(null)
@@ -152,6 +162,55 @@ function DnevniIzvestaj() {
 
   const handleStampa = () => window.print()
 
+  const handleIzmeni = (unos) => {
+    setGreska(null)
+    setIzmena(unos)
+    setFormaIzmene({
+      tablica: unos.tablica || '',
+      firma_id: unos.firma_id || '',
+      tip_vozila: unos.tip_vozila || '',
+      kategorija: unos.kategorija || 'mesecni',
+      napomena: unos.napomena || '',
+    })
+  }
+
+  const handleSacuvajIzmenu = async (e) => {
+    e.preventDefault()
+    if (!izmena) return
+
+    const tablica = ocistiTablicu(formaIzmene.tablica)
+    if (!tablica) {
+      setGreska('Tablica je obavezna.')
+      return
+    }
+    if (!formaIzmene.tip_vozila) {
+      setGreska('Tip vozila je obavezan.')
+      return
+    }
+
+    setGreska(null)
+    setCuvamIzmenu(true)
+    const { error } = await supabase
+      .from('evidencija')
+      .update({
+        tablica,
+        firma_id: formaIzmene.firma_id || null,
+        tip_vozila: formaIzmene.tip_vozila,
+        kategorija: formaIzmene.kategorija,
+        napomena: formaIzmene.napomena.trim() || null,
+      })
+      .eq('id', izmena.id)
+
+    setCuvamIzmenu(false)
+    if (error) {
+      setGreska(`Greška pri čuvanju izmene: ${error.message}`)
+      return
+    }
+
+    setIzmena(null)
+    await handleUcitaj()
+  }
+
   const popisLista = unosi.filter(u => u.tip_unosa === 'popis')
   const ulaziLista = unosi.filter(u => u.tip_unosa === 'ulaz')
   const izlaziLista = unosi.filter(u => u.tip_unosa === 'izlaz')
@@ -244,6 +303,7 @@ function DnevniIzvestaj() {
                 <th style={th}>Tip vozila</th>
                 <th style={th}>Firma</th>
                 <th style={th}>Portir</th>
+                <th style={th} className="no-print">Akcije</th>
               </tr>
             </thead>
             <tbody>
@@ -255,6 +315,11 @@ function DnevniIzvestaj() {
                   <td style={td}>{u.tip_vozila}</td>
                   <td style={td}>{u.firme?.naziv || '-'}</td>
                   <td style={td}>{u.korisnici?.ime || '-'}</td>
+                  <td style={td} className="no-print">
+                    <button type="button" onClick={() => handleIzmeni(u)} style={{ padding: '5px 9px' }}>
+                      Izmeni
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -280,6 +345,92 @@ function DnevniIzvestaj() {
             prekoracenja={tekstPrekoracenja}
           />
         </>
+      )}
+
+      {izmena && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !cuvamIzmenu) setIzmena(null)
+          }}
+          style={{ position: 'fixed', inset: 0, zIndex: 1000, backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+        >
+          <form
+            onSubmit={handleSacuvajIzmenu}
+            style={{ width: 'min(560px, 100%)', maxHeight: '90vh', overflowY: 'auto', backgroundColor: 'white', padding: 20, borderRadius: 10, boxShadow: '0 10px 30px rgba(0,0,0,0.25)' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <h4 style={{ margin: 0 }}>Ispravka unosa: {izmena.tablica}</h4>
+              <button type="button" disabled={cuvamIzmenu} onClick={() => setIzmena(null)} style={{ border: 'none', background: 'transparent', fontSize: 22, cursor: 'pointer' }}>×</button>
+            </div>
+            <p style={{ margin: '0 0 15px', color: '#666', fontSize: 13 }}>
+              Vreme, tip unosa, smena i portir ostaju nepromenjeni.
+            </p>
+            <div style={{ display: 'grid', gap: 10 }}>
+              <div>
+                <label style={{ display: 'block', marginBottom: 5 }}>Tablica *</label>
+                <input
+                  value={formaIzmene.tablica}
+                  onChange={(e) => setFormaIzmene({ ...formaIzmene, tablica: e.target.value })}
+                  onBlur={() => setFormaIzmene((forma) => ({ ...forma, tablica: ocistiTablicu(forma.tablica) }))}
+                  required
+                  style={{ width: '100%', boxSizing: 'border-box', padding: 10, textTransform: 'uppercase' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', marginBottom: 5 }}>Firma</label>
+                <PretragaFirmi
+                  vrednost={formaIzmene.firma_id}
+                  onPromena={(firmaId) => setFormaIzmene((forma) => ({ ...forma, firma_id: firmaId }))}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', marginBottom: 5 }}>Tip vozila *</label>
+                <select
+                  value={formaIzmene.tip_vozila}
+                  onChange={(e) => setFormaIzmene({ ...formaIzmene, tip_vozila: e.target.value })}
+                  required
+                  style={{ width: '100%', padding: 10 }}
+                >
+                  <option value="">— izaberi tip —</option>
+                  <option value="kamion">Kamion</option>
+                  <option value="kombi">Kombi</option>
+                  <option value="putnicko">Putničko vozilo</option>
+                  <option value="autobus">Autobus</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', marginBottom: 5 }}>Kategorija</label>
+                <select
+                  value={formaIzmene.kategorija}
+                  onChange={(e) => setFormaIzmene({ ...formaIzmene, kategorija: e.target.value })}
+                  style={{ width: '100%', padding: 10 }}
+                >
+                  <option value="mesecni">Mesečni</option>
+                  <option value="dnevni">Dnevni</option>
+                  <option value="gost">Gost</option>
+                  <option value="utovar_istovar">Utovar/Istovar</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', marginBottom: 5 }}>Napomena</label>
+                <input
+                  value={formaIzmene.napomena}
+                  onChange={(e) => setFormaIzmene({ ...formaIzmene, napomena: e.target.value })}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: 10 }}
+                />
+              </div>
+              {greska && <p style={{ color: 'red', margin: 0 }}>{greska}</p>}
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 5 }}>
+                <button type="button" disabled={cuvamIzmenu} onClick={() => setIzmena(null)} style={{ padding: '10px 16px' }}>Otkaži</button>
+                <button type="submit" disabled={cuvamIzmenu} style={{ padding: '10px 16px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6 }}>
+                  {cuvamIzmenu ? 'Čuvam...' : 'Sačuvaj izmenu'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   )
