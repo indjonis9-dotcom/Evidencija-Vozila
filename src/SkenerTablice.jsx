@@ -7,7 +7,6 @@ export default function SkenerTablice({ onSkenirano }) {
   const [kamera, setKamera] = useState(null)
   const [lampaPodrzana, setLampaPodrzana] = useState(false)
   const [lampaUkljucena, setLampaUkljucena] = useState(false)
-  const fileInputRef = useRef(null)
   const videoRef = useRef(null)
 
   useEffect(() => {
@@ -86,12 +85,6 @@ export default function SkenerTablice({ onSkenirano }) {
     }
   }
 
-  const handleSlika = async (e) => {
-    const file = e.target.files ? e.target.files[0] : null
-    await prepoznajSliku(file)
-    if (fileInputRef.current) fileInputRef.current.value = ''
-  }
-
   const otvoriKameru = async () => {
     setStatus('')
     try {
@@ -159,17 +152,8 @@ export default function SkenerTablice({ onSkenirano }) {
 
   return (
     <div style={{ display: 'inline-block' }}>
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        onChange={handleSlika}
-        style={{ display: 'none' }}
-      />
-
       {!kamera ? (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <div>
           <button
             type="button"
             disabled={skeniram}
@@ -186,14 +170,6 @@ export default function SkenerTablice({ onSkenirano }) {
             }}
           >
             📷 {skeniram ? 'Čitam...' : 'Otvori kameru'}
-          </button>
-          <button
-            type="button"
-            disabled={skeniram}
-            onClick={() => fileInputRef.current?.click()}
-            style={{ padding: '8px 14px', border: '1px solid #ccc', borderRadius: 6, cursor: 'pointer', whiteSpace: 'nowrap' }}
-          >
-            Slikaj preko uređaja
           </button>
         </div>
       ) : (
