@@ -342,9 +342,6 @@ export default function Pocetni({ session, onOdjava }) {
               <button onClick={handlePocetniEkran} style={{ padding: '6px 12px', backgroundColor: '#6b7280', color: 'white', border: 'none', borderRadius: 6 }}>
                 Početni ekran
               </button>
-              <button onClick={() => setPrikaziDnevnaVozila(true)} style={{ padding: '6px 12px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: 6 }}>
-                Dnevna vozila
-              </button>
               <button onClick={() => setPrikaziIzvestajSmena(true)} style={{ padding: '6px 12px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6 }}>
                 Izveštaj smene
               </button>
@@ -370,6 +367,12 @@ export default function Pocetni({ session, onOdjava }) {
                   🔄 Evidencija (Ulaz/Izlaz)
                 </button>
               </div>
+              <button
+                onClick={() => setPrikaziDnevnaVozila(true)}
+                style={{ display: 'block', width: '100%', padding: 15, marginTop: 10, fontSize: 16, fontWeight: 'bold', color: '#166534', backgroundColor: '#f0fdf4', border: '2px solid #22c55e', borderRadius: 8, cursor: 'pointer', textAlign: 'left' }}
+              >
+                🚚 Prisutna dnevna vozila
+              </button>
             </div>
           )}
 
