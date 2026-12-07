@@ -9,6 +9,8 @@ početna stanja iz postojeće evidencije.
 
 Administratorsko uklanjanje vozila kao greške zahteva i migraciju
 `supabase/migrations/20261207114200_admin_remove_daily_vehicle_as_error.sql`.
+Naknadno dodavanje propuštenog dnevnog vozila zahteva migraciju
+`supabase/migrations/20261207114900_add_missed_daily_vehicle.sql`.
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 

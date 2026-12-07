@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
 import { izracunajCenu } from './dnevnaVozilaHelper'
+import FormaUlazIzlaz from './FormaUlazIzlaz'
 
 const formatDinara = (iznos) => `${new Intl.NumberFormat('sr-RS').format(iznos)} din`
 
@@ -13,7 +14,7 @@ function prikaziDatumVreme(vrednost) {
   return vrednost ? new Date(vrednost).toLocaleString('sr-RS') : 'Nije uneto'
 }
 
-export default function DnevnaVozila({ smenaId, portirId, jeAdmin, onZatvori }) {
+export default function DnevnaVozila({ smenaId, portirId, uloga, jeAdmin, onZatvori }) {
   const [vozila, setVozila] = useState([])
   const [ucitavam, setUcitavam] = useState(true)
   const [greska, setGreska] = useState(null)
@@ -21,6 +22,8 @@ export default function DnevnaVozila({ smenaId, portirId, jeAdmin, onZatvori }) 
   const [trenutnoVreme, setTrenutnoVreme] = useState(0)
   const [cuvamId, setCuvamId] = useState(null)
   const [vremeIzmene, setVremeIzmene] = useState(null)
+  const [prikaziDodavanje, setPrikaziDodavanje] = useState(false)
+  const mozeDodatiDnevno = ['admin', 'portir'].includes(uloga)
 
   const preuzmiVozila = useCallback(async () => {
     const { data, error } = await supabase
@@ -215,6 +218,32 @@ export default function DnevnaVozila({ smenaId, portirId, jeAdmin, onZatvori }) 
           {ucitavam ? 'Osvežavam...' : 'Osveži'}
         </button>
       </div>
+
+      {mozeDodatiDnevno && (
+        <button
+          type="button"
+          onClick={() => setPrikaziDodavanje(!prikaziDodavanje)}
+          style={{ width: '100%', padding: 12, marginBottom: 12, color: '#166534', background: '#f0fdf4', border: '1px solid #22c55e', borderRadius: 6, fontWeight: 'bold' }}
+        >
+          {prikaziDodavanje ? 'Otkaži naknadni unos' : '➕ Dodaj propušteno dnevno vozilo'}
+        </button>
+      )}
+
+      {mozeDodatiDnevno && prikaziDodavanje && (
+        <FormaUlazIzlaz
+          smenaId={smenaId}
+          portirId={portirId}
+          tipUnosa="ulaz"
+          naknadniDnevniUlaz
+          onSacuvano={() => {
+            setPrikaziDodavanje(false)
+            setPoruka('Naknadni ulaz dnevnog vozila je evidentiran.')
+            setTrenutnoVreme(Date.now())
+            osveziVozila()
+          }}
+          onOtkazi={() => setPrikaziDodavanje(false)}
+        />
+      )}
 
       {ucitavam && vozila.length === 0 && <p>Učitavam vozila...</p>}
       {!ucitavam && !greska && vozila.length === 0 && (

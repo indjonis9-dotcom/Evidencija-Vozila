@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
 import { ocistiTablicu } from './tablicaHelper'
@@ -6,18 +6,23 @@ import { useAutomatskoPopunjavanje } from './useAutomatskoPopunjavanje'
 import SkenerTablice from './SkenerTablice'
 import TablicaAutocomplete from './TablicaAutocomplete'
 
-export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano, onOtkazi }) {
+export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano, onOtkazi, naknadniDnevniUlaz = false }) {
   const [tablica, setTablica] = useState('')
   const [firmaId, setFirmaId] = useState('')
   const [tipVozila, setTipVozila] = useState('')
-  const [kategorija, setKategorija] = useState('mesecni')
+  const [kategorija, setKategorija] = useState(naknadniDnevniUlaz ? 'dnevni' : 'mesecni')
+  const [vremeUlaska, setVremeUlaska] = useState('')
   const [napomena, setNapomena] = useState('')
   const [greska, setGreska] = useState(null)
   const [obavestenje, setObavestenje] = useState(null)
   const [cuvam, setCuvam] = useState(false)
   const [potvrdaPrekoracenja, setPotvrdaPrekoracenja] = useState(null)
 
-  useAutomatskoPopunjavanje(tablica, setFirmaId, setTipVozila, setKategorija)
+  const postaviAutomatskuKategoriju = useCallback((novaKategorija) => {
+    if (!naknadniDnevniUlaz) setKategorija(novaKategorija)
+  }, [naknadniDnevniUlaz])
+
+  useAutomatskoPopunjavanje(tablica, setFirmaId, setTipVozila, postaviAutomatskuKategoriju)
 
   const sacuvajUnos = async (unos, prekoracenjePotvrdjeno = false) => {
     setCuvam(true)
@@ -55,28 +60,48 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
     const napomene = [unos.napomena, prekoracenjePotvrdjeno ? 'PREKORAČENJE POTVRĐENO' : null]
       .filter(Boolean)
       .join(' — ')
-    const { error } = await supabase.from('evidencija').insert({
-      smena_id: smenaId || null,
-      portir_id: portirId || null,
-      tablica: unos.tablica,
-      firma_id: unos.firmaId || null,
-      tip_vozila: unos.tipVozila,
-      kategorija: unos.kategorija,
-      tip_unosa: tipUnosa,
-      napomena: napomene || null,
-    })
+    if (naknadniDnevniUlaz) {
+      const { error } = await supabase.rpc('dodaj_naknadno_dnevno_vozilo', {
+        p_smena_id: smenaId || null,
+        p_tablica: unos.tablica,
+        p_firma_id: unos.firmaId || null,
+        p_tip_vozila: unos.tipVozila,
+        p_vreme_ulaska: unos.vremeUlaska,
+        p_napomena: napomene || null,
+      })
+
+      if (error) {
+        setCuvam(false)
+        setGreska(error.message)
+        return
+      }
+    } else {
+      const { error } = await supabase.from('evidencija').insert({
+        smena_id: smenaId || null,
+        portir_id: portirId || null,
+        tablica: unos.tablica,
+        firma_id: unos.firmaId || null,
+        tip_vozila: unos.tipVozila,
+        kategorija: unos.kategorija,
+        tip_unosa: tipUnosa,
+        napomena: napomene || null,
+      })
+
+      if (error) {
+        setCuvam(false)
+        setGreska(error.message)
+        return
+      }
+    }
 
     setCuvam(false)
-    if (error) {
-      setGreska(error.message)
-      return
-    }
 
     setPotvrdaPrekoracenja(null)
     setTablica('')
     setFirmaId('')
     setTipVozila('')
-    setKategorija('mesecni')
+    setKategorija(naknadniDnevniUlaz ? 'dnevni' : 'mesecni')
+    setVremeUlaska('')
     setNapomena('')
     onSacuvano()
   }
@@ -86,12 +111,23 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
     setGreska(null)
     setObavestenje(null)
 
+    let vremeUlaskaISO = null
+    if (naknadniDnevniUlaz) {
+      const datumUlaska = new Date(vremeUlaska)
+      if (!vremeUlaska || Number.isNaN(datumUlaska.getTime()) || datumUlaska.getTime() > Date.now()) {
+        setGreska('Unesite ispravan datum i vreme ulaska koji nisu u budućnosti.')
+        return
+      }
+      vremeUlaskaISO = datumUlaska.toISOString()
+    }
+
     const unos = {
       tablica: ocistiTablicu(tablica),
       firmaId,
       tipVozila,
       kategorija,
       napomena: napomena.trim(),
+      vremeUlaska: vremeUlaskaISO,
     }
 
     if (!unos.tablica) { setGreska('Tablica je obavezna.'); return }
@@ -176,7 +212,9 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
   }
 
   const boja = tipUnosa === 'ulaz' ? '#16a34a' : '#dc2626'
-  const naslov = tipUnosa === 'ulaz' ? 'Ulaz vozila' : 'Izlaz vozila'
+  const naslov = naknadniDnevniUlaz
+    ? 'Naknadni unos dnevnog vozila'
+    : tipUnosa === 'ulaz' ? 'Ulaz vozila' : 'Izlaz vozila'
 
   return (
     <form onSubmit={handleSacuvaj} style={{ marginTop: 20, padding: 20, border: `2px solid ${boja}`, borderRadius: 8 }}>
@@ -216,15 +254,32 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
         </select>
       </div>
 
-      <div style={{ marginBottom: 10 }}>
-        <label>Kategorija</label>
-        <select value={kategorija} onChange={(e) => setKategorija(e.target.value)} style={{ width: '100%', padding: 8, marginTop: 4 }}>
-          <option value="mesecni">Mesečni</option>
-          <option value="dnevni">Dnevni</option>
-          <option value="gost">Gost</option>
-          <option value="utovar_istovar">Utovar/Istovar</option>
-        </select>
-      </div>
+      {naknadniDnevniUlaz ? (
+        <div style={{ marginBottom: 10 }}>
+          <label htmlFor="vreme-ulaska-dnevno">Datum i vreme ulaska *</label>
+          <input
+            id="vreme-ulaska-dnevno"
+            type="datetime-local"
+            value={vremeUlaska}
+            onChange={(e) => setVremeUlaska(e.target.value)}
+            required
+            style={{ display: 'block', width: '100%', boxSizing: 'border-box', padding: 8, marginTop: 4 }}
+          />
+          <p style={{ fontSize: 12, color: '#666', margin: '4px 0 0' }}>
+            Obračun dnevne naplate počinje od ovog vremena.
+          </p>
+        </div>
+      ) : (
+        <div style={{ marginBottom: 10 }}>
+          <label>Kategorija</label>
+          <select value={kategorija} onChange={(e) => setKategorija(e.target.value)} style={{ width: '100%', padding: 8, marginTop: 4 }}>
+            <option value="mesecni">Mesečni</option>
+            <option value="dnevni">Dnevni</option>
+            <option value="gost">Gost</option>
+            <option value="utovar_istovar">Utovar/Istovar</option>
+          </select>
+        </div>
+      )}
 
       <div style={{ marginBottom: 15 }}>
         <label>Napomena</label>
