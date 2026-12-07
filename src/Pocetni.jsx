@@ -544,6 +544,12 @@ export default function Pocetni({ session, onOdjava }) {
                       <div style={{ fontSize: 12, color: '#666' }}>
                         {new Date(v.vreme).toLocaleString('sr-RS')}
                       </div>
+                      {v.napomena && (
+                        <div style={{ marginTop: 4, color: v.napomena.includes('PREKORAČENJE POTVRĐENO') ? '#b45309' : '#666', fontSize: 13 }}>
+                          {v.napomena.includes('PREKORAČENJE POTVRĐENO') && <strong>⚠️ </strong>}
+                          {v.napomena}
+                        </div>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleIzmeniUnos(v)}

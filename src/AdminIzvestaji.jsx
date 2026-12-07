@@ -302,6 +302,7 @@ function DnevniIzvestaj() {
                 <th style={th}>Tablica</th>
                 <th style={th}>Tip vozila</th>
                 <th style={th}>Firma</th>
+                <th style={th}>Napomena</th>
                 <th style={th}>Portir</th>
                 <th style={th} className="no-print">Akcije</th>
               </tr>
@@ -314,6 +315,9 @@ function DnevniIzvestaj() {
                   <td style={td}><strong>{u.tablica}</strong></td>
                   <td style={td}>{u.tip_vozila}</td>
                   <td style={td}>{u.firme?.naziv || '-'}</td>
+                  <td style={{ ...td, color: u.napomena?.includes('PREKORAČENJE POTVRĐENO') ? '#b45309' : undefined }}>
+                    {u.napomena || '-'}
+                  </td>
                   <td style={td}>{u.korisnici?.ime || '-'}</td>
                   <td style={td} className="no-print">
                     <button type="button" onClick={() => handleIzmeni(u)} style={{ padding: '5px 9px' }}>
