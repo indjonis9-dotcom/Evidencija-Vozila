@@ -4,6 +4,7 @@ import PretragaFirmi from './PretragaFirmi'
 import { ocistiTablicu } from './tablicaHelper'
 import { useAutomatskoPopunjavanje } from './useAutomatskoPopunjavanje'
 import SkenerTablice from './SkenerTablice'
+import TablicaAutocomplete from './TablicaAutocomplete'
 
 export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi }) {
   const [tablica, setTablica] = useState('')
@@ -84,14 +85,11 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
       <div style={{ marginBottom: 10 }}>
         <label>Tablica *</label>
         <div style={{ display: 'flex', gap: 5, marginTop: 4 }}>
-          <input
-            type="text"
+          <TablicaAutocomplete
             value={tablica}
-            onChange={(e) => setTablica(e.target.value)}
-            onBlur={() => setTablica(ocistiTablicu(tablica))}
+            onChange={setTablica}
             placeholder="npr. BG123AB ili NEPOZNATO"
-            style={{ flex: 1, padding: 8, textTransform: 'uppercase' }}
-            required
+            required={true}
           />
           <SkenerTablice onSkenirano={(tablica) => setTablica(tablica)} />
         </div>

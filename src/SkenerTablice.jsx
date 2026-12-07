@@ -197,45 +197,81 @@ export default function SkenerTablice({ onSkenirano }) {
           </button>
         </div>
       ) : (
-        <div style={{ width: 'min(100%, 360px)' }}>
-          <video
-            ref={videoRef}
-            autoPlay
-            muted
-            playsInline
-            style={{ display: 'block', width: '100%', maxHeight: 280, backgroundColor: '#111', borderRadius: 8 }}
-          />
-          {!lampaPodrzana && (
-            <p style={{ fontSize: 12, color: '#666', margin: '6px 0' }}>
-              Lampa nije podržana u ovom pregledaču ili na ovom uređaju.
-            </p>
-          )}
-          <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-            {lampaPodrzana && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 2000,
+            backgroundColor: 'rgba(0,0,0,0.88)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            style={{
+              width: 'min(92vw, 900px)',
+              backgroundColor: 'white',
+              borderRadius: 12,
+              padding: 16,
+              boxShadow: '0 14px 40px rgba(0,0,0,0.4)',
+            }}
+          >
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              playsInline
+              style={{
+                display: 'block',
+                width: '100%',
+                maxHeight: '70vh',
+                aspectRatio: '16 / 10',
+                objectFit: 'cover',
+                backgroundColor: '#111',
+                borderRadius: 8,
+              }}
+            />
+            {!lampaPodrzana && (
+              <p style={{ fontSize: 16, color: '#666', margin: '10px 0' }}>
+                Lampa nije podržana u ovom pregledaču ili na ovom uređaju.
+              </p>
+            )}
+            {status && (
+              <p style={{ fontSize: 16, color: '#dc2626', margin: '8px 0', fontWeight: 'bold' }}>
+                {status}
+              </p>
+            )}
+            <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+              {lampaPodrzana && (
+                <button
+                  type="button"
+                  onClick={promeniLampu}
+                  style={{ padding: '14px 18px', border: '2px solid #ccc', borderRadius: 8, cursor: 'pointer', fontSize: 18, fontWeight: 'bold' }}
+                >
+                  {lampaUkljucena ? '🔦 Isključi lampu' : '🔦 Uključi lampu'}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={promeniLampu}
-                style={{ padding: '8px 12px', border: '1px solid #ccc', borderRadius: 6, cursor: 'pointer' }}
+                disabled={skeniram}
+                onClick={slikajIzKamere}
+                style={{ padding: '14px 18px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer', fontSize: 18, fontWeight: 'bold' }}
               >
-                {lampaUkljucena ? '🔦 Isključi lampu' : '🔦 Uključi lampu'}
+                {skeniram ? 'Čitam...' : 'Slikaj i prepoznaj'}
               </button>
-            )}
-            <button
-              type="button"
-              disabled={skeniram}
-              onClick={slikajIzKamere}
-              style={{ padding: '8px 12px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}
-            >
-              {skeniram ? 'Čitam...' : 'Slikaj i prepoznaj'}
-            </button>
-            <button
-              type="button"
-              disabled={skeniram}
-              onClick={zatvoriKameru}
-              style={{ padding: '8px 12px', border: '1px solid #ccc', borderRadius: 6, cursor: 'pointer' }}
-            >
-              Zatvori kameru
-            </button>
+              <button
+                type="button"
+                disabled={skeniram}
+                onClick={zatvoriKameru}
+                style={{ padding: '14px 18px', border: '2px solid #ccc', borderRadius: 8, cursor: 'pointer', fontSize: 18, fontWeight: 'bold' }}
+              >
+                Zatvori kameru
+              </button>
+            </div>
           </div>
         </div>
       )}
