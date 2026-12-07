@@ -13,7 +13,7 @@ function prikaziDatumVreme(vrednost) {
   return vrednost ? new Date(vrednost).toLocaleString('sr-RS') : 'Nije uneto'
 }
 
-export default function DnevnaVozila({ smenaId, portirId, onZatvori }) {
+export default function DnevnaVozila({ smenaId, portirId, jeAdmin, onZatvori }) {
   const [vozila, setVozila] = useState([])
   const [ucitavam, setUcitavam] = useState(true)
   const [greska, setGreska] = useState(null)
@@ -174,6 +174,28 @@ export default function DnevnaVozila({ smenaId, portirId, onZatvori }) {
     }
   }
 
+  const ukloniKaoGresku = async (vozilo) => {
+    if (!jeAdmin) return
+    if (!confirm(`Ukloniti ${vozilo.tablica} sa aktivne liste kao grešku? Istorijski unos ostaje sačuvan.`)) return
+
+    setCuvamId(vozilo.id)
+    setGreska(null)
+    setPoruka('')
+    try {
+      const { error } = await supabase.rpc('oznaci_dnevno_vozilo_greskom', {
+        p_status_id: vozilo.id,
+      })
+
+      if (error) throw error
+      setPoruka(`${vozilo.tablica} je uklonjeno sa aktivne liste kao greška. Istorija je sačuvana.`)
+      await osveziVozila()
+    } catch (error) {
+      setGreska(`Greška pri uklanjanju vozila: ${error.message}`)
+    } finally {
+      setCuvamId(null)
+    }
+  }
+
   return (
     <main style={{ padding: 16, maxWidth: 720, margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16 }}>
@@ -291,6 +313,16 @@ export default function DnevnaVozila({ smenaId, portirId, onZatvori }) {
                 >
                   {cuvamId === vozilo.id ? 'Čuvam...' : 'Evidentiraj izlaz'}
                 </button>
+                {jeAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => ukloniKaoGresku(vozilo)}
+                    disabled={cuvamId === vozilo.id}
+                    style={{ padding: '9px 12px', color: '#991b1b', background: 'white', border: '1px solid #ef4444', borderRadius: 6 }}
+                  >
+                    Ukloni kao grešku
+                  </button>
+                )}
               </div>
             </article>
           )

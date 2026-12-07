@@ -246,6 +246,7 @@ export default function Pocetni({ session, onOdjava }) {
       <DnevnaVozila
         smenaId={smena.id}
         portirId={korisnik?.id}
+        jeAdmin={jeAdmin}
         onZatvori={() => setPrikaziDnevnaVozila(false)}
       />
     )

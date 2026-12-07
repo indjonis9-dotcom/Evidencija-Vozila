@@ -7,6 +7,9 @@ Pre korišćenja ekrana „Dnevna vozila“, primeniti SQL migraciju
 Migracija pravi tabelu statusa, sinhronizuje je sa ulazima, izlazima i popisom i popunjava
 početna stanja iz postojeće evidencije.
 
+Administratorsko uklanjanje vozila kao greške zahteva i migraciju
+`supabase/migrations/20261207114200_admin_remove_daily_vehicle_as_error.sql`.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:
