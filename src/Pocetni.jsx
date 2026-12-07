@@ -484,9 +484,25 @@ export default function Pocetni({ session, onOdjava }) {
               ) : (
                 <ul style={{ listStyle: 'none', padding: 0 }}>
                   {popis.map((v) => (
-                    <li key={v.id} style={{ padding: 10, borderBottom: '1px solid #eee', fontSize: 18 }}>
+                    <li
+                      key={v.id}
+                      style={{
+                        padding: 10,
+                        paddingLeft: v.kategorija === 'dnevni' ? 8 : 10,
+                        borderBottom: '1px solid #eee',
+                        borderLeft: v.kategorija === 'dnevni' ? '4px solid #22c55e' : '4px solid transparent',
+                        borderRadius: 4,
+                        backgroundColor: v.kategorija === 'dnevni' ? '#f0fdf4' : 'transparent',
+                        fontSize: 18,
+                      }}
+                    >
                       <strong style={{ fontSize: 18 }}>{v.tablica}</strong> — <span style={{ fontSize: 18 }}>{v.tip_vozila}</span>
                       {v.firme?.naziv && <> — {v.firme.naziv}</>}
+                      {v.kategorija === 'dnevni' && (
+                        <span style={{ display: 'inline-block', marginLeft: 8, padding: '2px 8px', borderRadius: 999, backgroundColor: '#dcfce7', color: '#166534', fontSize: 12, fontWeight: 'bold', verticalAlign: 'middle' }}>
+                          DNEVNO
+                        </span>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleIzmeniUnos(v)}
@@ -535,12 +551,27 @@ export default function Pocetni({ session, onOdjava }) {
               ) : (
                 <ul style={{ listStyle: 'none', padding: 0 }}>
                   {ulaziIzlazi.map((v) => (
-                    <li key={v.id} style={{ padding: 10, borderBottom: '1px solid #eee' }}>
+                    <li
+                      key={v.id}
+                      style={{
+                        padding: 10,
+                        paddingLeft: v.kategorija === 'dnevni' ? 8 : 10,
+                        borderBottom: '1px solid #eee',
+                        borderLeft: v.kategorija === 'dnevni' ? '4px solid #22c55e' : '4px solid transparent',
+                        borderRadius: 4,
+                        backgroundColor: v.kategorija === 'dnevni' ? '#f0fdf4' : 'transparent',
+                      }}
+                    >
                       <span style={{ color: v.tip_unosa === 'ulaz' ? '#16a34a' : '#dc2626', fontWeight: 'bold' }}>
                         {v.tip_unosa === 'ulaz' ? '⬅️ ULAZ' : '➡️ IZLAZ'}
                       </span>
                       {' '}— <strong>{v.tablica}</strong> — {v.tip_vozila}
                       {v.firme?.naziv && <> — {v.firme.naziv}</>}
+                      {v.kategorija === 'dnevni' && (
+                        <span style={{ display: 'inline-block', marginLeft: 8, padding: '2px 8px', borderRadius: 999, backgroundColor: '#dcfce7', color: '#166534', fontSize: 12, fontWeight: 'bold', verticalAlign: 'middle' }}>
+                          DNEVNO
+                        </span>
+                      )}
                       <div style={{ fontSize: 12, color: '#666' }}>
                         {new Date(v.vreme).toLocaleString('sr-RS')}
                       </div>
