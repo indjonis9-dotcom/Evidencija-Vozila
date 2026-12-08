@@ -21,6 +21,8 @@ export default function Pocetni({ session, onOdjava }) {
   const [prikaziPrekoracenja, setPrikaziPrekoracenja] = useState(false)
   const [prikaziAdmin, setPrikaziAdmin] = useState(false)
   const [prikaziDnevnaVozila, setPrikaziDnevnaVozila] = useState(false)
+  const [brojPrisutnihDnevnihVozila, setBrojPrisutnihDnevnihVozila] = useState(null)
+  const [greskaBrojaDnevnihVozila, setGreskaBrojaDnevnihVozila] = useState(null)
   const [popis, setPopis] = useState([])
   const [ulaziIzlazi, setUlaziIzlazi] = useState([])
   const [greska, setGreska] = useState(null)
@@ -58,6 +60,37 @@ export default function Pocetni({ session, onOdjava }) {
     }
     ucitaj()
   }, [session])
+
+  useEffect(() => {
+    let aktivan = true
+
+    if (!smena || mod || prikaziDnevnaVozila) {
+      return () => {
+        aktivan = false
+      }
+    }
+
+    async function ucitajBrojPrisutnihDnevnihVozila() {
+      const { count, error } = await supabase
+        .from('dnevna_vozila_status')
+        .select('id', { count: 'exact', head: true })
+        .eq('prisutan', true)
+
+      if (!aktivan) return
+      if (error) {
+        setGreskaBrojaDnevnihVozila(`Greška pri učitavanju broja dnevnih vozila: ${error.message}`)
+        return
+      }
+
+      setBrojPrisutnihDnevnihVozila(count ?? 0)
+      setGreskaBrojaDnevnihVozila(null)
+    }
+
+    ucitajBrojPrisutnihDnevnihVozila()
+    return () => {
+      aktivan = false
+    }
+  }, [smena, mod, prikaziDnevnaVozila])
 
   const ucitajPodatke = async (smenaId) => {
     if (!smenaId) return
@@ -373,8 +406,9 @@ export default function Pocetni({ session, onOdjava }) {
                 onClick={() => setPrikaziDnevnaVozila(true)}
                 style={{ display: 'block', width: '100%', padding: 15, marginTop: 10, fontSize: 16, fontWeight: 'bold', color: '#166534', backgroundColor: '#f0fdf4', border: '2px solid #22c55e', borderRadius: 8, cursor: 'pointer', textAlign: 'left' }}
               >
-                🚚 Prisutna dnevna vozila
+                🚚 Prisutna dnevna vozila ({brojPrisutnihDnevnihVozila ?? '...'})
               </button>
+              {greskaBrojaDnevnihVozila && <p role="alert" style={{ color: '#b91c1c' }}>{greskaBrojaDnevnihVozila}</p>}
             </div>
           )}
 

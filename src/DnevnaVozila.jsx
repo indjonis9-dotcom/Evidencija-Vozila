@@ -56,6 +56,7 @@ export default function DnevnaVozila({ smenaId, portirId, uloga, jeAdmin, onZatv
         .then((data) => {
           if (!aktivan) return
           setVozila(data)
+          setTrenutnoVreme(Date.now())
           setGreska(null)
         })
         .catch((error) => {
