@@ -12,7 +12,8 @@ Administratorsko uklanjanje vozila kao greške zahteva i migraciju
 Naknadno dodavanje propuštenog dnevnog vozila zahteva migraciju
 `supabase/migrations/20261207114900_add_missed_daily_vehicle.sql`.
 
-Smene se preuzimaju kao dnevne od 07:00 do 19:00 i noćne od 19:00 do 07:00.
+Dnevna smena se može preuzeti od 06:00 (zvanično 07:00–19:00), a noćna od
+18:00 (zvanično 19:00–07:00).
 Automatsko završavanje dnevnih smena u 20:00 i noćnih u 08:00 (vreme Beograda)
 zahteva migraciju
 `supabase/migrations/20261208160000_auto_zavrsi_smene.sql`. Migracija koristi

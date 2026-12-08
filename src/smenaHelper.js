@@ -30,13 +30,13 @@ export function odrediAktivnuSmenu(sada = new Date()) {
   const vreme = Number(delovi.hour) + Number(delovi.minute) / 60
   const datumDanas = `${delovi.year}-${delovi.month}-${delovi.day}`
 
-  // Dnevna: 07:00–19:00
-  if (vreme >= 7 && vreme < 19) {
+  // Dnevna: preuzimanje od 06:00, zvanični termin 07:00–19:00.
+  if (vreme >= 6 && vreme < 18) {
     return { tip: 'dnevna', datum: datumDanas }
   }
 
-  // Noćna: počinje u 19:00 i završava se narednog jutra.
-  if (vreme >= 19) {
+  // Noćna: preuzimanje od 18:00, zvanični termin 19:00–07:00.
+  if (vreme >= 18) {
     return { tip: 'nocna', datum: datumDanas }
   }
 
