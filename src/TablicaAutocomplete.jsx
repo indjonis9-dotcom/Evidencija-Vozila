@@ -48,7 +48,7 @@ export default function TablicaAutocomplete({ value, onChange, placeholder, requ
         type="text"
         value={value}
         onChange={(e) => {
-          onChange(e.target.value.toUpperCase())
+          onChange(e.target.value)
           setOtvorena(true)
         }}
         onFocus={() => setOtvorena(true)}
