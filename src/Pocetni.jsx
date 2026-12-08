@@ -121,7 +121,7 @@ export default function Pocetni({ session, onOdjava }) {
     setUcitavam(true)
     try {
       if (!korisnik) throw new Error('Korisnik nije pronađen u tabeli korisnici.')
-      const nadjenaSmena = aktivnaSmena || await nadjiIliKreirajSmenu(korisnik.id)
+      const nadjenaSmena = await nadjiIliKreirajSmenu(korisnik.id)
       setAktivnaSmena(nadjenaSmena)
       setSmena(nadjenaSmena)
       setPopisZavrsen(localStorage.getItem(`popis-zavrsen-${nadjenaSmena.id}`) === 'da')

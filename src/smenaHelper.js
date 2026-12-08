@@ -1,4 +1,14 @@
-import { supabase } from './supabaseClient'
+import { supabase } from './supabaseClient.js'
+
+const formatterVremenaSmene = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Belgrade',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
 
 // Nađi korisnika po auth_id
 export async function nadjiKorisnika(authId) {
@@ -13,27 +23,25 @@ export async function nadjiKorisnika(authId) {
 }
 
 // Odredi koja je smena aktivna na osnovu trenutnog vremena
-export function odrediAktivnuSmenu() {
-  const sada = new Date()
-  const sat = sada.getHours()
-  const vreme = sat + sada.getMinutes() / 60
+export function odrediAktivnuSmenu(sada = new Date()) {
+  const delovi = Object.fromEntries(
+    formatterVremenaSmene.formatToParts(sada).map(({ type, value }) => [type, value]),
+  )
+  const vreme = Number(delovi.hour) + Number(delovi.minute) / 60
+  const datumDanas = `${delovi.year}-${delovi.month}-${delovi.day}`
 
-  // Dnevna: 06:00–20:00 (primarna 07–19, tolerancija 1h)
-  if (vreme >= 6 && vreme < 20) {
-    return { tip: 'dnevna', datum: sada.toISOString().slice(0, 10) }
+  // Dnevna: 07:00–19:00
+  if (vreme >= 7 && vreme < 19) {
+    return { tip: 'dnevna', datum: datumDanas }
   }
 
-  // Noćna: 18:00–08:00
-  if (vreme >= 18) {
-    return { tip: 'nocna', datum: sada.toISOString().slice(0, 10) }
-  }
-  if (vreme < 8) {
-    const juce = new Date(sada)
-    juce.setDate(juce.getDate() - 1)
-    return { tip: 'nocna', datum: juce.toISOString().slice(0, 10) }
+  // Noćna: počinje u 19:00 i završava se narednog jutra.
+  if (vreme >= 19) {
+    return { tip: 'nocna', datum: datumDanas }
   }
 
-  return { tip: 'dnevna', datum: sada.toISOString().slice(0, 10) }
+  const juce = new Date(Date.UTC(Number(delovi.year), Number(delovi.month) - 1, Number(delovi.day) - 1))
+  return { tip: 'nocna', datum: juce.toISOString().slice(0, 10) }
 }
 
 export async function nadjiAktivnuSmenu(portirId) {
@@ -49,28 +57,14 @@ export async function nadjiAktivnuSmenu(portirId) {
   return data?.[0] || null
 }
 
-// Nađi ili kreiraj smenu — automatski zatvori suprotnu, ponovo otvori završenu
+// Nađi ili kreiraj smenu, ponovo otvarajući završenu smenu u tekućem terminu
 export async function nadjiIliKreirajSmenu(portirId) {
   const aktivna = odrediAktivnuSmenu()
   if (!aktivna) {
     throw new Error('Trenutno nije vreme ni za jednu smenu.')
   }
 
-  const suprotna = aktivna.tip === 'dnevna' ? 'nocna' : 'dnevna'
-
-  // 1. Zatvori sve smene suprotnog tipa koje su još u_toku
-  const { error: errZatvori } = await supabase
-    .from('smene')
-    .update({
-      status: 'zavrsena',
-      vreme_kraja: new Date().toISOString()
-    })
-    .eq('status', 'u_toku')
-    .eq('tip_smene', suprotna)
-
-  if (errZatvori) throw errZatvori
-
-  // 2. Proveri da li ta smena već postoji za tog portira i taj datum
+  // Proveri da li ta smena već postoji za tog portira i taj datum
   const { data: postojeca, error: errPretraga } = await supabase
     .from('smene')
     .select('id, vreme_pocetka, status, tip_smene, datum')
@@ -100,7 +94,7 @@ export async function nadjiIliKreirajSmenu(portirId) {
     return postojeca
   }
 
-  // 3. Kreiraj novu smenu
+  // Kreiraj novu smenu
   const { data, error } = await supabase
     .from('smene')
     .insert({

@@ -12,6 +12,13 @@ Administratorsko uklanjanje vozila kao greške zahteva i migraciju
 Naknadno dodavanje propuštenog dnevnog vozila zahteva migraciju
 `supabase/migrations/20261207114900_add_missed_daily_vehicle.sql`.
 
+Smene se preuzimaju kao dnevne od 07:00 do 19:00 i noćne od 19:00 do 07:00.
+Automatsko završavanje dnevnih smena u 20:00 i noćnih u 08:00 (vreme Beograda)
+zahteva migraciju
+`supabase/migrations/20261208160000_auto_zavrsi_smene.sql`. Migracija koristi
+Supabase `pg_cron` i proverava otvorene smene svakog minuta. Nova smena se ne
+otvara automatski; portir je preuzima u aplikaciji.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:
