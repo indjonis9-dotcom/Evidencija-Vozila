@@ -6,3 +6,11 @@ export function ocistiTablicu(tekst) {
     .replace(/\./g, '')
     .toUpperCase()
 }
+
+export function kljucZaPoredjenjeTablice(tekst) {
+  return ocistiTablicu(tekst)
+    .normalize('NFC')
+    .replace(/[ČĆ]/g, 'C')
+    .replace(/Ž/g, 'Z')
+    .replace(/Đ/g, 'D')
+}

@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
+import { kljucZaPoredjenjeTablice, ocistiTablicu } from './tablicaHelper'
 
 export default function TablicaAutocomplete({ value, onChange, placeholder, required = false }) {
   const [tablice, setTablice] = useState([])
   const [otvorena, setOtvorena] = useState(false)
+  const [potvrdjenRazlicitUnos, setPotvrdjenRazlicitUnos] = useState(null)
   const wrapperRef = useRef(null)
+  const inputRef = useRef(null)
 
   useEffect(() => {
     async function ucitajTablice() {
@@ -32,28 +35,48 @@ export default function TablicaAutocomplete({ value, onChange, placeholder, requ
     return () => document.removeEventListener('mousedown', zatvoriSpolja)
   }, [])
 
-  const tekst = (value || '').toUpperCase()
+  const tekst = kljucZaPoredjenjeTablice(value)
+  const unetaTablica = ocistiTablicu(value)
   const predlozi = tablice
-    .filter((tablica) => tablica.includes(tekst))
+    .filter((tablica) => kljucZaPoredjenjeTablice(tablica).includes(tekst))
     .slice(0, 12)
+  const varijante = tekst.length >= 5
+    ? tablice.filter((tablica) => (
+      kljucZaPoredjenjeTablice(tablica) === tekst &&
+      ocistiTablicu(tablica) !== unetaTablica
+    ))
+    : []
+  const zahtevaPotvrdu = varijante.length > 0 && potvrdjenRazlicitUnos !== unetaTablica
+
+  useEffect(() => {
+    inputRef.current?.setCustomValidity(
+      zahtevaPotvrdu
+        ? 'Izaberite postojeću tablicu ili potvrdite da je ovo drugo vozilo.'
+        : '',
+    )
+  }, [zahtevaPotvrdu])
 
   const izaberi = (tablica) => {
     onChange(tablica)
+    setPotvrdjenRazlicitUnos(ocistiTablicu(tablica))
     setOtvorena(false)
   }
 
   return (
     <div ref={wrapperRef} style={{ position: 'relative', flex: 1, minWidth: 180 }}>
       <input
+        ref={inputRef}
         type="text"
         value={value}
         onChange={(e) => {
           onChange(e.target.value)
+          setPotvrdjenRazlicitUnos(null)
           setOtvorena(true)
         }}
         onFocus={() => setOtvorena(true)}
         placeholder={placeholder}
         required={required}
+        aria-invalid={zahtevaPotvrdu}
         autoComplete="off"
         style={{
           width: '100%',
@@ -79,7 +102,15 @@ export default function TablicaAutocomplete({ value, onChange, placeholder, requ
             boxShadow: '0 6px 18px rgba(0,0,0,0.18)',
           }}
         >
-          {predlozi.map((tablica) => (
+          {zahtevaPotvrdu && (
+            <div role="status" style={{ padding: 10, backgroundColor: '#fffbeb', borderBottom: '1px solid #e5e7eb' }}>
+              <strong>Da li je ovo isto vozilo?</strong>
+              <p style={{ margin: '4px 0 8px', fontSize: 13 }}>
+                Izaberite postojeću tablicu ako se razlikuje samo po slovima Č, Ć, C, Ž, Z, Đ ili D.
+              </p>
+            </div>
+          )}
+          {(zahtevaPotvrdu ? varijante : predlozi).map((tablica) => (
             <button
               type="button"
               key={tablica}
@@ -101,6 +132,19 @@ export default function TablicaAutocomplete({ value, onChange, placeholder, requ
               {tablica}
             </button>
           ))}
+          {zahtevaPotvrdu && (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setPotvrdjenRazlicitUnos(unetaTablica)
+                setOtvorena(false)
+              }}
+              style={{ margin: 8, padding: '8px 10px', cursor: 'pointer' }}
+            >
+              Nije isto vozilo — zadrži unos
+            </button>
+          )}
         </div>
       )}
     </div>
