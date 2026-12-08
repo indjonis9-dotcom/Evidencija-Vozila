@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from './supabaseClient'
+import { izracunajMaksimumPoDanuISmeni } from './popisHelper'
 
 export default function Prekoracenja({ onZatvori }) {
   const [mesec, setMesec] = useState(() => {
@@ -47,7 +48,7 @@ export default function Prekoracenja({ onZatvori }) {
         // 3. Uzmi sve popise te firme u mesecu (samo kamion/kombi/autobus)
         const { data: zapisi, error: errZapisi } = await supabase
           .from('evidencija')
-          .select('tablica, vreme, tip_vozila')
+          .select('tablica, vreme, tip_vozila, smena_id')
           .eq('firma_id', firma.id)
           .eq('tip_unosa', 'popis')
           .in('tip_vozila', ['kamion', 'kombi', 'autobus'])
@@ -59,22 +60,14 @@ export default function Prekoracenja({ onZatvori }) {
 
         if (!zapisi || zapisi.length === 0) continue
 
-        // 4. Grupiši po datumu (YYYY-MM-DD)
-        const poDanu = {}
-        for (const z of zapisi) {
-          const datum = new Date(z.vreme).toISOString().slice(0, 10)
-          if (!poDanu[datum]) poDanu[datum] = new Set()
-          poDanu[datum].add(z.tablica)
-        }
+        const poDanu = izracunajMaksimumPoDanuISmeni(zapisi)
 
-        // 5. Za svaki dan — maksimum vozila u jednom popisu tog dana
-        // (pošto su svi popisi tog dana u istom Set-u, uzimamo broj jedinstvenih)
+        // Za svaki dan koristi se najveći broj jedinstvenih vozila u jednoj smeni.
         let ukupnoPrekoracenje = 0
         let maxStvarno = 0
         const detaljiFirme = []
 
-        for (const [datum, tabliceSet] of Object.entries(poDanu)) {
-          const brojVozila = tabliceSet.size
+        for (const [datum, brojVozila] of poDanu) {
           if (brojVozila > maxStvarno) maxStvarno = brojVozila
 
           if (brojVozila > firma.broj_mesta) {

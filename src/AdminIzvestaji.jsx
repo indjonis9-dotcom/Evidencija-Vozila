@@ -3,6 +3,7 @@ import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
 import EmailForma from './EmailForma'
 import { ocistiTablicu } from './tablicaHelper'
+import { izracunajMaksimumPoDanuISmeni } from './popisHelper'
 
 export default function AdminIzvestaji() {
   const [tab, setTab] = useState('dnevni')
@@ -97,10 +98,10 @@ function DnevniIzvestaj() {
             id: f.id,
             naziv: f.naziv,
             dozvoljeno: f.broj_mesta,
-            mesecniTeretni: new Set(),
-            putnicka: new Set(),
-            dnevna: new Set(),
-            ostala: new Set()
+            mesecniTeretni: [],
+            putnicka: [],
+            dnevna: [],
+            ostala: []
           }
         }
       }
@@ -116,30 +117,30 @@ function DnevniIzvestaj() {
             id: fId,
             naziv: fNaziv,
             dozvoljeno: nadjena?.broj_mesta ?? null,
-            mesecniTeretni: new Set(),
-            putnicka: new Set(),
-            dnevna: new Set(),
-            ostala: new Set()
+            mesecniTeretni: [],
+            putnicka: [],
+            dnevna: [],
+            ostala: []
           }
         }
 
         if (v.tip_vozila === 'putnicko') {
-          mapa[fId].putnicka.add(v.tablica)
+          mapa[fId].putnicka.push(v)
         } else if (v.kategorija === 'dnevni') {
-          mapa[fId].dnevna.add(v.tablica)
+          mapa[fId].dnevna.push(v)
         } else if (v.kategorija === 'mesecni' && ['kamion', 'kombi', 'autobus'].includes(v.tip_vozila)) {
-          mapa[fId].mesecniTeretni.add(v.tablica)
+          mapa[fId].mesecniTeretni.push(v)
         } else {
-          mapa[fId].ostala.add(v.tablica)
+          mapa[fId].ostala.push(v)
         }
       }
 
       const rezStatistika = Object.values(mapa)
-        .filter(f => f.mesecniTeretni.size > 0 || f.putnicka.size > 0 || f.dnevna.size > 0 || f.ostala.size > 0)
+        .filter(f => f.mesecniTeretni.length > 0 || f.putnicka.length > 0 || f.dnevna.length > 0 || f.ostala.length > 0)
         .map(f => {
-          const brMes = f.mesecniTeretni.size
-          const brPut = f.putnicka.size
-          const brDnev = f.dnevna.size
+          const brMes = izracunajMaksimumPoDanuISmeni(f.mesecniTeretni).get(datum) || 0
+          const brPut = izracunajMaksimumPoDanuISmeni(f.putnicka).get(datum) || 0
+          const brDnev = izracunajMaksimumPoDanuISmeni(f.dnevna).get(datum) || 0
           const prek = (f.dozvoljeno !== null && brMes > f.dozvoljeno) ? (brMes - f.dozvoljeno) : 0
           return {
             id: f.id,
@@ -468,7 +469,7 @@ function FirmeIzvestaj() {
 
       const { data: evidencija, error: errE } = await supabase
         .from('evidencija')
-        .select('firma_id, tip_unosa, tip_vozila, tablica')
+        .select('firma_id, tip_unosa, tip_vozila, tablica, vreme, smena_id')
         .gte('vreme', pocetak)
         .lt('vreme', kraj)
       if (errE) throw errE
@@ -479,7 +480,10 @@ function FirmeIzvestaj() {
         const ulaz = vozila.filter(e => e.tip_unosa === 'ulaz').length
         const izlaz = vozila.filter(e => e.tip_unosa === 'izlaz').length
         const jedinstveneTablice = new Set(popis.map(e => e.tablica)).size
-        const mestaVozila = new Set(popis.filter(e => ['kamion', 'kombi', 'autobus'].includes(e.tip_vozila)).map(e => e.tablica)).size
+        const poDanu = izracunajMaksimumPoDanuISmeni(
+          popis.filter(e => ['kamion', 'kombi', 'autobus'].includes(e.tip_vozila)),
+        )
+        const mestaVozila = Math.max(0, ...poDanu.values())
         const prekoracenje = f.broj_mesta ? Math.max(0, mestaVozila - f.broj_mesta) : 0
 
         return {
@@ -740,7 +744,7 @@ function MesecniIzvestaj() {
 
       const { data, error } = await supabase
         .from('evidencija')
-        .select('firma_id, tip_unosa, tip_vozila, tablica, kategorija, vreme, firme(naziv, broj_mesta, kategorija)')
+        .select('firma_id, tip_unosa, tip_vozila, tablica, kategorija, vreme, smena_id, firme(naziv, broj_mesta, kategorija)')
         .gte('vreme', pocetak)
         .lt('vreme', kraj)
       if (error) throw error
@@ -767,7 +771,6 @@ function MesecniIzvestaj() {
         const vozila = new Map()
         const poTipu = {}
         const poKategoriji = {}
-        const poDanu = new Map()
 
         for (const zapis of popisi) {
           const tablica = zapis.tablica || 'NEPOZNATO'
@@ -784,21 +787,19 @@ function MesecniIzvestaj() {
           const kategorija = zapis.kategorija || 'Bez kategorije'
           poTipu[tip] = (poTipu[tip] || 0) + 1
           poKategoriji[kategorija] = (poKategoriji[kategorija] || 0) + 1
-
-          if (firma.brojMesta !== null && ['kamion', 'kombi', 'autobus'].includes(tip) && kategorija === 'mesecni') {
-            const dan = zapis.vreme?.slice(0, 10)
-            if (dan) {
-              if (!poDanu.has(dan)) poDanu.set(dan, new Set())
-              poDanu.get(dan).add(tablica)
-            }
-          }
         }
 
+        const poDanu = firma.brojMesta !== null
+          ? izracunajMaksimumPoDanuISmeni(popisi.filter(zapis =>
+            ['kamion', 'kombi', 'autobus'].includes(zapis.tip_vozila) &&
+            zapis.kategorija === 'mesecni',
+          ))
+          : new Map()
         const prekrseniDani = [...poDanu.entries()]
-          .map(([dan, tablice]) => ({
+          .map(([dan, brojVozila]) => ({
             dan,
-            brojVozila: tablice.size,
-            prekoracenje: Math.max(0, tablice.size - firma.brojMesta),
+            brojVozila,
+            prekoracenje: Math.max(0, brojVozila - firma.brojMesta),
           }))
           .filter(dan => dan.prekoracenje > 0)
           .sort((a, b) => a.dan.localeCompare(b.dan))
@@ -812,7 +813,7 @@ function MesecniIzvestaj() {
           poTipu,
           poKategoriji,
           prekrseniDani,
-          maxTeretnih: Math.max(0, ...[...poDanu.values()].map(tablice => tablice.size)),
+          maxTeretnih: Math.max(0, ...poDanu.values()),
           ukupnoPrekoracenje: prekrseniDani.reduce((suma, dan) => suma + dan.prekoracenje, 0),
         }
       }).sort((a, b) => a.naziv.localeCompare(b.naziv, 'sr'))
