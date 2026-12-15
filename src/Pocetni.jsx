@@ -9,14 +9,22 @@ import {
   Chip,
   CircularProgress,
   Container,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
+  IconButton,
+  MenuItem,
   Stack,
+  TextField,
   Typography,
 } from '@mui/material'
 import {
   Add,
   Assessment,
   Assignment,
+  Close,
   Description,
   EditOutlined,
   Home,
@@ -570,86 +578,101 @@ export default function Pocetni({ session, onOdjava }) {
           )}
 
           {izmenaUnosa && (
-            <div
-              role="dialog"
-              aria-modal="true"
-              onMouseDown={(e) => {
-                if (e.target === e.currentTarget) setIzmenaUnosa(null)
+            <Dialog
+              open
+              fullWidth
+              maxWidth="sm"
+              onClose={(_, reason) => {
+                if (reason === 'backdropClick') setIzmenaUnosa(null)
               }}
-              style={{ position: 'fixed', inset: 0, zIndex: 1000, backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+              disableEscapeKeyDown
             >
-              <form
+              <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
+                Izmena unosa: {izmenaUnosa.tablica}
+                <IconButton
+                  type="button"
+                  aria-label="Zatvori"
+                  onClick={() => setIzmenaUnosa(null)}
+                  edge="end"
+                >
+                  <Close />
+                </IconButton>
+              </DialogTitle>
+              <Box
+                component="form"
                 onSubmit={handleSacuvajIzmenu}
-                style={{ width: 'min(560px, 100%)', maxHeight: '90vh', overflowY: 'auto', backgroundColor: 'white', padding: 20, borderRadius: 10, boxShadow: '0 10px 30px rgba(0,0,0,0.25)' }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
-                  <h4 style={{ margin: 0 }}>Izmena unosa: {izmenaUnosa.tablica}</h4>
-                  <button type="button" onClick={() => setIzmenaUnosa(null)} style={{ border: 'none', background: 'transparent', fontSize: 22, cursor: 'pointer' }}>×</button>
-                </div>
-                <div style={{ display: 'grid', gap: 10 }}>
-                  <div>
-                    <label style={{ display: 'block', marginBottom: 5 }}>Tablica *</label>
-                    <input
+                <DialogContent>
+                  <Stack spacing={2}>
+                    <TextField
+                      fullWidth
+                      required
+                      label="Tablica"
                       value={formaIzmene.tablica}
                       onChange={(e) => setFormaIzmene({ ...formaIzmene, tablica: e.target.value })}
                       onBlur={() => setFormaIzmene({ ...formaIzmene, tablica: ocistiTablicu(formaIzmene.tablica) })}
-                      required
-                      style={{ width: '100%', boxSizing: 'border-box', padding: 10, textTransform: 'uppercase' }}
+                      slotProps={{ htmlInput: { style: { textTransform: 'uppercase' } } }}
                     />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', marginBottom: 5 }}>Firma</label>
+                    <Box>
+                      <Typography component="label" variant="body2" fontWeight={600} sx={{ display: 'block', mb: 0.75 }}>
+                        Firma
+                      </Typography>
                     <PretragaFirmi
                       vrednost={formaIzmene.firma_id}
                       onPromena={(firmaId) => setFormaIzmene({ ...formaIzmene, firma_id: firmaId })}
                     />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', marginBottom: 5 }}>Tip vozila *</label>
-                    <select
+                    </Box>
+                    <TextField
+                      select
+                      fullWidth
+                      required
+                      label="Tip vozila"
                       value={formaIzmene.tip_vozila}
                       onChange={(e) => setFormaIzmene({ ...formaIzmene, tip_vozila: e.target.value })}
-                      required
-                      style={{ width: '100%', padding: 10 }}
                     >
-                      <option value="">— izaberi tip —</option>
-                      <option value="kamion">Kamion</option>
-                      <option value="kombi">Kombi</option>
-                      <option value="putnicko">Putničko vozilo</option>
-                      <option value="autobus">Autobus</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', marginBottom: 5 }}>Kategorija</label>
-                    <select
+                      <MenuItem value="">— izaberi tip —</MenuItem>
+                      <MenuItem value="kamion">Kamion</MenuItem>
+                      <MenuItem value="kombi">Kombi</MenuItem>
+                      <MenuItem value="putnicko">Putničko vozilo</MenuItem>
+                      <MenuItem value="autobus">Autobus</MenuItem>
+                    </TextField>
+                    <TextField
+                      select
+                      fullWidth
+                      label="Kategorija"
                       value={formaIzmene.kategorija}
                       onChange={(e) => setFormaIzmene({ ...formaIzmene, kategorija: e.target.value })}
-                      style={{ width: '100%', padding: 10 }}
                     >
-                      <option value="mesecni">Mesečni</option>
-                      <option value="dnevni">Dnevni</option>
-                      <option value="gost">Gost</option>
-                      <option value="utovar_istovar">Utovar/Istovar</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', marginBottom: 5 }}>Napomena</label>
-                    <input
+                      <MenuItem value="mesecni">Mesečni</MenuItem>
+                      <MenuItem value="dnevni">Dnevni</MenuItem>
+                      <MenuItem value="gost">Gost</MenuItem>
+                      <MenuItem value="utovar_istovar">Utovar/Istovar</MenuItem>
+                    </TextField>
+                    <TextField
+                      fullWidth
+                      label="Napomena"
                       value={formaIzmene.napomena}
                       onChange={(e) => setFormaIzmene({ ...formaIzmene, napomena: e.target.value })}
-                      style={{ width: '100%', boxSizing: 'border-box', padding: 10 }}
                     />
-                  </div>
-                  {greska && <p style={{ color: 'red', margin: 0 }}>{greska}</p>}
-                  <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 5 }}>
-                    <button type="button" onClick={() => setIzmenaUnosa(null)} style={{ padding: '10px 16px' }}>Otkaži</button>
-                    <button type="submit" disabled={cuvamIzmenu} style={{ padding: '10px 16px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6 }}>
+                    {greska && <Alert severity="error">{greska}</Alert>}
+                  </Stack>
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pb: 2 }}>
+                  <Button type="button" variant="outlined" color="inherit" onClick={() => setIzmenaUnosa(null)}>
+                    Otkaži
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    color="success"
+                    disabled={cuvamIzmenu}
+                    startIcon={cuvamIzmenu ? <CircularProgress size={18} color="inherit" /> : undefined}
+                  >
                       {cuvamIzmenu ? 'Čuvam...' : 'Sačuvaj izmenu'}
-                    </button>
-                  </div>
-                </div>
-              </form>
-            </div>
+                  </Button>
+                </DialogActions>
+              </Box>
+            </Dialog>
           )}
 
           {mod === 'popis' && (
