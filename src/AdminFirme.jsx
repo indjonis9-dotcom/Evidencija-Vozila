@@ -1,4 +1,25 @@
 import { useState, useEffect } from 'react'
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material'
 import { supabase } from './supabaseClient'
 
 export default function AdminFirme() {
@@ -72,7 +93,14 @@ export default function AdminFirme() {
     else ucitajFirme()
   }
 
-  if (ucitavam) return <p>Učitavam firme...</p>
+  if (ucitavam) {
+    return (
+      <Stack direction="row" spacing={1.5} alignItems="center" sx={{ py: 4, justifyContent: 'center' }}>
+        <CircularProgress size={22} />
+        <Typography color="text.secondary">Učitavam firme...</Typography>
+      </Stack>
+    )
+  }
 
   const prikazaneFirme = firme
     .filter(f => filterKategorija === 'sve' || f.kategorija === filterKategorija)
@@ -83,94 +111,148 @@ export default function AdminFirme() {
     })
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 15 }}>
-        <h3 style={{ margin: 0 }}>Firme ({prikazaneFirme.length}/{firme.length})</h3>
-        <button type="button" onClick={() => {
-          setIzmena(null)
-          setForma({ naziv: '', kategorija: 'mesecni', broj_mesta: '', napomena: '' })
-          setModalOtvoren(true)
-        }} style={{ padding: '8px 14px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6 }}>
-          ➕ Nova firma
-        </button>
-      </div>
-      {greska && <p style={{ color: 'red' }}>{greska}</p>}
+    <Box>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" useFlexGap flexWrap="wrap" spacing={1.5} sx={{ mb: 2 }}>
+        <Typography component="h2" variant="h6" fontWeight={800}>
+          Firme ({prikazaneFirme.length}/{firme.length})
+        </Typography>
+        <Button
+          type="button"
+          variant="contained"
+          color="success"
+          onClick={() => {
+            setIzmena(null)
+            setForma({ naziv: '', kategorija: 'mesecni', broj_mesta: '', napomena: '' })
+            setModalOtvoren(true)
+          }}
+        >
+          Nova firma
+        </Button>
+      </Stack>
+      {greska && <Alert severity="error" sx={{ mb: 2 }}>{greska}</Alert>}
 
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 15 }} className="no-print">
-        <select value={filterKategorija} onChange={(e) => setFilterKategorija(e.target.value)} style={{ padding: 8 }}>
-          <option value="sve">Sve kategorije</option>
-          <option value="mesecni">Mesečni</option>
-          <option value="dnevni">Dnevni</option>
-          <option value="gost">Gost</option>
-          <option value="utovar_istovar">Utovar/Istovar</option>
-        </select>
-        <select value={sortiranje} onChange={(e) => setSortiranje(e.target.value)} style={{ padding: 8 }}>
-          <option value="naziv">Sortiraj po nazivu</option>
-          <option value="kategorija">Sortiraj po kategoriji</option>
-          <option value="mesta">Sortiraj po broju mesta</option>
-        </select>
-      </div>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }} className="no-print">
+        <TextField
+          select
+          size="small"
+          label="Kategorija"
+          value={filterKategorija}
+          onChange={(e) => setFilterKategorija(e.target.value)}
+        >
+          <MenuItem value="sve">Sve kategorije</MenuItem>
+          <MenuItem value="mesecni">Mesečni</MenuItem>
+          <MenuItem value="dnevni">Dnevni</MenuItem>
+          <MenuItem value="gost">Gost</MenuItem>
+          <MenuItem value="utovar_istovar">Utovar/Istovar</MenuItem>
+        </TextField>
+        <TextField
+          select
+          size="small"
+          label="Sortiraj"
+          value={sortiranje}
+          onChange={(e) => setSortiranje(e.target.value)}
+        >
+          <MenuItem value="naziv">Po nazivu</MenuItem>
+          <MenuItem value="kategorija">Po kategoriji</MenuItem>
+          <MenuItem value="mesta">Po broju mesta</MenuItem>
+        </TextField>
+      </Stack>
 
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-        <thead>
-          <tr style={{ backgroundColor: '#eee' }}>
-            <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Naziv</th>
-            <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Kategorija</th>
-            <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Mesta</th>
-            <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Akcije</th>
-          </tr>
-        </thead>
-        <tbody>
-          {prikazaneFirme.map((f) => (
-            <tr key={f.id}>
-              <td style={{ border: '1px solid #ccc', padding: 6 }}>{f.naziv}</td>
-              <td style={{ border: '1px solid #ccc', padding: 6 }}>{f.kategorija}</td>
-              <td style={{ border: '1px solid #ccc', padding: 6 }}>{f.broj_mesta || '-'}</td>
-              <td style={{ border: '1px solid #ccc', padding: 6 }}>
-                <button onClick={() => handleIzmeni(f)} style={{ marginRight: 5, padding: '4px 8px' }}>Izmeni</button>
-                <button onClick={() => handleObrisi(f)} style={{ padding: '4px 8px', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: 4 }}>Obriši</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <TableContainer component={Paper} variant="outlined">
+        <Table size="small" aria-label="Firme">
+          <TableHead>
+            <TableRow sx={{ bgcolor: 'action.hover' }}>
+              <TableCell>Naziv</TableCell>
+              <TableCell>Kategorija</TableCell>
+              <TableCell>Mesta</TableCell>
+              <TableCell align="right">Akcije</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {prikazaneFirme.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={4} align="center">
+                  <Typography color="text.secondary" sx={{ py: 2 }}>Nema firmi za izabranu kategoriju.</Typography>
+                </TableCell>
+              </TableRow>
+            ) : prikazaneFirme.map((f) => (
+              <TableRow key={f.id} hover>
+                <TableCell sx={{ fontWeight: 700 }}>{f.naziv}</TableCell>
+                <TableCell>{f.kategorija}</TableCell>
+                <TableCell>{f.broj_mesta || '-'}</TableCell>
+                <TableCell align="right">
+                  <Stack direction="row" spacing={1} justifyContent="flex-end">
+                    <Button size="small" variant="outlined" onClick={() => handleIzmeni(f)}>Izmeni</Button>
+                    <Button size="small" variant="contained" color="error" onClick={() => handleObrisi(f)}>Obriši</Button>
+                  </Stack>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
 
       {modalOtvoren && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setModalOtvoren(false)
+        <Dialog
+          open
+          fullWidth
+          maxWidth="sm"
+          onClose={(_, reason) => {
+            if (reason === 'backdropClick') setModalOtvoren(false)
           }}
-          style={{ position: 'fixed', inset: 0, zIndex: 1000, backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+          disableEscapeKeyDown
         >
-          <form onSubmit={handleSacuvaj} style={{ width: 'min(560px, 100%)', maxHeight: '90vh', overflowY: 'auto', backgroundColor: 'white', padding: 20, borderRadius: 10, boxShadow: '0 10px 30px rgba(0,0,0,0.25)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
-              <h4 style={{ margin: 0 }}>{izmena ? `Izmena: ${izmena.naziv}` : 'Nova firma'}</h4>
-              <button type="button" onClick={() => setModalOtvoren(false)} style={{ border: 'none', background: 'transparent', fontSize: 22, cursor: 'pointer' }}>×</button>
-            </div>
-            <div style={{ display: 'grid', gap: 10 }}>
-              <input placeholder="Naziv" value={forma.naziv} onChange={(e) => setForma({ ...forma, naziv: e.target.value })} required style={{ width: '100%', boxSizing: 'border-box', padding: 10 }} />
-              <select value={forma.kategorija} onChange={(e) => setForma({ ...forma, kategorija: e.target.value })} style={{ padding: 10 }}>
-                <option value="mesecni">Mesečni</option>
-                <option value="dnevni">Dnevni</option>
-                <option value="gost">Gost</option>
-                <option value="utovar_istovar">Utovar/Istovar</option>
-              </select>
-              {forma.kategorija === 'mesecni' && (
-                <input type="number" placeholder="Broj mesta" value={forma.broj_mesta} onChange={(e) => setForma({ ...forma, broj_mesta: e.target.value })} style={{ padding: 10 }} />
-              )}
-              <input placeholder="Napomena" value={forma.napomena} onChange={(e) => setForma({ ...forma, napomena: e.target.value })} style={{ padding: 10 }} />
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 5 }}>
-                <button type="button" onClick={() => setModalOtvoren(false)} style={{ padding: '10px 16px' }}>Otkaži</button>
-                <button type="submit" style={{ padding: '10px 16px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6 }}>
-                  {izmena ? 'Sačuvaj izmenu' : 'Dodaj'}
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
+          <DialogTitle>{izmena ? `Izmena: ${izmena.naziv}` : 'Nova firma'}</DialogTitle>
+          <Box component="form" onSubmit={handleSacuvaj}>
+            <DialogContent>
+              <Stack spacing={2} sx={{ pt: 1 }}>
+                <TextField
+                  fullWidth
+                  required
+                  label="Naziv"
+                  value={forma.naziv}
+                  onChange={(e) => setForma({ ...forma, naziv: e.target.value })}
+                />
+                <TextField
+                  select
+                  fullWidth
+                  label="Kategorija"
+                  value={forma.kategorija}
+                  onChange={(e) => setForma({ ...forma, kategorija: e.target.value })}
+                >
+                  <MenuItem value="mesecni">Mesečni</MenuItem>
+                  <MenuItem value="dnevni">Dnevni</MenuItem>
+                  <MenuItem value="gost">Gost</MenuItem>
+                  <MenuItem value="utovar_istovar">Utovar/Istovar</MenuItem>
+                </TextField>
+                {forma.kategorija === 'mesecni' && (
+                  <TextField
+                    fullWidth
+                    type="number"
+                    label="Broj mesta"
+                    value={forma.broj_mesta}
+                    onChange={(e) => setForma({ ...forma, broj_mesta: e.target.value })}
+                  />
+                )}
+                <TextField
+                  fullWidth
+                  label="Napomena"
+                  value={forma.napomena}
+                  onChange={(e) => setForma({ ...forma, napomena: e.target.value })}
+                />
+              </Stack>
+            </DialogContent>
+            <DialogActions sx={{ px: 3, pb: 2 }}>
+              <Button type="button" variant="outlined" color="inherit" onClick={() => setModalOtvoren(false)}>
+                Otkaži
+              </Button>
+              <Button type="submit" variant="contained" color="success">
+                {izmena ? 'Sačuvaj izmenu' : 'Dodaj'}
+              </Button>
+            </DialogActions>
+          </Box>
+        </Dialog>
       )}
-    </div>
+    </Box>
   )
 }
