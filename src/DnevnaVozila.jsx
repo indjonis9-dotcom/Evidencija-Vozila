@@ -1,4 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Container,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material'
 import { supabase } from './supabaseClient'
 import { izracunajCenu } from './dnevnaVozilaHelper'
 import FormaUlazIzlaz from './FormaUlazIzlaz'
@@ -201,33 +214,41 @@ export default function DnevnaVozila({ smenaId, portirId, uloga, jeAdmin, onZatv
   }
 
   return (
-    <main style={{ padding: 16, maxWidth: 720, margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-        <div>
-          <h2 style={{ margin: 0 }}>Dnevna vozila</h2>
-          <p style={{ margin: '5px 0 0', color: '#666' }}>Trenutno prisutna vozila dnevnog plaćanja</p>
-        </div>
-        <button type="button" onClick={onZatvori} style={{ padding: '8px 12px' }}>← Nazad</button>
-      </div>
+    <Container component="main" maxWidth="md" sx={{ py: { xs: 2, sm: 3 } }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2} sx={{ mb: 2 }}>
+        <Box>
+          <Typography component="h1" variant="h5" fontWeight={800}>Dnevna vozila</Typography>
+          <Typography color="text.secondary">Trenutno prisutna vozila dnevnog plaćanja</Typography>
+        </Box>
+        <Button type="button" variant="outlined" color="inherit" onClick={onZatvori}>
+          Nazad
+        </Button>
+      </Stack>
 
-      {greska && <p role="alert" style={{ color: '#b91c1c', background: '#fef2f2', padding: 10, borderRadius: 6 }}>{greska}</p>}
-      {poruka && <p role="status" style={{ color: '#166534', background: '#f0fdf4', padding: 10, borderRadius: 6 }}>{poruka}</p>}
+      {greska && <Alert severity="error" sx={{ mb: 2 }}>{greska}</Alert>}
+      {poruka && <Alert severity="success" sx={{ mb: 2 }}>{poruka}</Alert>}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-        <h3 style={{ margin: 0 }}>Prisutna vozila ({vozila.length})</h3>
-        <button type="button" onClick={osveziVozila} disabled={ucitavam} style={{ padding: '8px 12px' }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1} sx={{ mb: 1.5 }}>
+        <Typography component="h2" variant="h6" fontWeight={800}>
+          Prisutna vozila ({vozila.length})
+        </Typography>
+        <Button type="button" variant="outlined" onClick={osveziVozila} disabled={ucitavam}>
+          {ucitavam ? <CircularProgress size={18} sx={{ mr: 1 }} /> : null}
           {ucitavam ? 'Osvežavam...' : 'Osveži'}
-        </button>
-      </div>
+        </Button>
+      </Stack>
 
       {mozeDodatiDnevno && (
-        <button
+        <Button
           type="button"
+          fullWidth
+          variant="outlined"
+          color="success"
           onClick={() => setPrikaziDodavanje(!prikaziDodavanje)}
-          style={{ width: '100%', padding: 12, marginBottom: 12, color: '#166534', background: '#f0fdf4', border: '1px solid #22c55e', borderRadius: 6, fontWeight: 'bold' }}
+          sx={{ mb: 1.5, py: 1.25, fontWeight: 700 }}
         >
-          {prikaziDodavanje ? 'Otkaži naknadni unos' : '➕ Dodaj propušteno dnevno vozilo'}
-        </button>
+          {prikaziDodavanje ? 'Otkaži naknadni unos' : 'Dodaj propušteno dnevno vozilo'}
+        </Button>
       )}
 
       {mozeDodatiDnevno && prikaziDodavanje && (
@@ -246,118 +267,158 @@ export default function DnevnaVozila({ smenaId, portirId, uloga, jeAdmin, onZatv
         />
       )}
 
-      {ucitavam && vozila.length === 0 && <p>Učitavam vozila...</p>}
+      {ucitavam && vozila.length === 0 && (
+        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ py: 3, justifyContent: 'center' }}>
+          <CircularProgress size={22} />
+          <Typography color="text.secondary">Učitavam vozila...</Typography>
+        </Stack>
+      )}
       {!ucitavam && !greska && vozila.length === 0 && (
-        <p style={{ padding: 16, background: '#f9fafb', borderRadius: 8, color: '#555' }}>
+        <Alert severity="info" sx={{ mb: 2 }}>
           Nema prisutnih vozila dnevnog plaćanja.
-        </p>
+        </Alert>
       )}
 
-      <div style={{ display: 'grid', gap: 12 }}>
+      <Stack spacing={1.5}>
         {vozila.map((vozilo) => {
           const iznosZaNaplatu = vozilo.vreme_ulaska
             ? Math.max(0, izracunajCenu(vozilo.vreme_ulaska, trenutnoVreme) - (vozilo.iznos_placen || 0))
             : null
           const status = iznosZaNaplatu === null ? 'vreme-nedostaje' : iznosZaNaplatu > 0 ? 'neplaceno' : 'placeno'
-          const boje = status === 'placeno'
-            ? { pozadina: '#f0fdf4', ivica: '#22c55e', tekst: '#166534' }
+          const bojaStatusa = status === 'placeno' ? 'success' : status === 'neplaceno' ? 'error' : 'warning'
+          const tekstStatusa = status === 'placeno'
+            ? 'PLAĆENO'
             : status === 'neplaceno'
-              ? { pozadina: '#fef2f2', ivica: '#ef4444', tekst: '#991b1b' }
-              : { pozadina: '#fffbeb', ivica: '#f59e0b', tekst: '#92400e' }
+              ? `ZA NAPLATU: ${formatDinara(iznosZaNaplatu)}`
+              : 'UNESITE VREME ULAZA'
 
           return (
-            <article
+            <Card
               key={vozilo.id}
-              style={{ padding: 14, borderRadius: 8, border: `1px solid ${boje.ivica}`, borderLeft: `6px solid ${boje.ivica}`, background: boje.pozadina }}
+              variant="outlined"
+              sx={{
+                borderColor: `${bojaStatusa}.main`,
+                borderLeft: 6,
+                bgcolor: `${bojaStatusa}.lighter`,
+              }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                <div>
-                  <strong style={{ fontSize: 20 }}>{vozilo.tablica}</strong>
-                  <div style={{ marginTop: 4 }}>{vozilo.firme?.naziv || 'Firma nije navedena'} — {vozilo.tip_vozila}</div>
-                </div>
-                <strong style={{ color: boje.tekst, alignSelf: 'center' }}>
-                  {status === 'placeno' ? 'PLAĆENO' : status === 'neplaceno' ? `ZA NAPLATU: ${formatDinara(iznosZaNaplatu)}` : 'UNESITE VREME ULAZA'}
-                </strong>
-              </div>
+              <CardContent>
+                <Stack direction="row" justifyContent="space-between" spacing={1.5} useFlexGap flexWrap="wrap">
+                  <Box>
+                    <Typography variant="h6" fontWeight={800}>{vozilo.tablica}</Typography>
+                    <Typography color="text.secondary">
+                      {vozilo.firme?.naziv || 'Firma nije navedena'} · {vozilo.tip_vozila}
+                    </Typography>
+                  </Box>
+                  <Chip label={tekstStatusa} color={bojaStatusa} sx={{ fontWeight: 800, alignSelf: 'center' }} />
+                </Stack>
 
-              <div style={{ marginTop: 10, fontSize: 14, lineHeight: 1.6 }}>
-                <div>Vreme ulaska: <strong>{prikaziDatumVreme(vozilo.vreme_ulaska)}</strong></div>
-                <div>Poslednji unos: {prikaziDatumVreme(vozilo.vreme_poslednjeg_unosa)} ({vozilo.tip_unosa})</div>
-                {vozilo.vreme_ulaska && <div>Ukupno po obračunu: {formatDinara(izracunajCenu(vozilo.vreme_ulaska, trenutnoVreme))}</div>}
-                <div>Do sada plaćeno: {formatDinara(vozilo.iznos_placen || 0)}</div>
-                {vozilo.vreme_placanja && <div>Poslednja uplata: {prikaziDatumVreme(vozilo.vreme_placanja)}</div>}
-              </div>
+                <Stack spacing={0.5} sx={{ mt: 1.5 }}>
+                  <Typography variant="body2">
+                    Vreme ulaska: <strong>{prikaziDatumVreme(vozilo.vreme_ulaska)}</strong>
+                  </Typography>
+                  <Typography variant="body2">
+                    Poslednji unos: {prikaziDatumVreme(vozilo.vreme_poslednjeg_unosa)} ({vozilo.tip_unosa})
+                  </Typography>
+                  {vozilo.vreme_ulaska && (
+                    <Typography variant="body2">
+                      Ukupno po obračunu: {formatDinara(izracunajCenu(vozilo.vreme_ulaska, trenutnoVreme))}
+                    </Typography>
+                  )}
+                  <Typography variant="body2">Do sada plaćeno: {formatDinara(vozilo.iznos_placen || 0)}</Typography>
+                  {vozilo.vreme_placanja && (
+                    <Typography variant="body2">Poslednja uplata: {prikaziDatumVreme(vozilo.vreme_placanja)}</Typography>
+                  )}
+                </Stack>
 
               {status === 'placeno' && (
-                <p style={{ color: '#92400e', margin: '8px 0 0', fontWeight: 600 }}>
+                <Alert severity="warning" sx={{ mt: 1.5 }}>
                   Vozilo je plaćeno, ali je i dalje evidentirano kao prisutno — proverite da li je izašlo.
-                </p>
+                </Alert>
               )}
               {status === 'neplaceno' && vozilo.iznos_placen > 0 && (
-                <p style={{ color: '#991b1b', margin: '8px 0 0', fontWeight: 600 }}>
+                <Alert severity="error" sx={{ mt: 1.5 }}>
                   Potrebna je doplata od {formatDinara(iznosZaNaplatu)}.
-                </p>
+                </Alert>
               )}
 
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 2 }}>
                 {!vozilo.vreme_ulaska && vremeIzmene?.id !== vozilo.id && (
-                  <button
+                  <Button
                     type="button"
+                    variant="outlined"
                     onClick={() => setVremeIzmene({ id: vozilo.id, vrednost: '' })}
-                    style={{ padding: '9px 12px' }}
                   >
                     Unesi vreme ulaza
-                  </button>
+                  </Button>
                 )}
                 {vremeIzmene?.id === vozilo.id && (
-                  <form onSubmit={(e) => sacuvajVremeUlaska(e, vozilo)} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <input
+                  <Stack
+                    component="form"
+                    onSubmit={(e) => sacuvajVremeUlaska(e, vozilo)}
+                    direction={{ xs: 'column', sm: 'row' }}
+                    spacing={1}
+                    sx={{ width: '100%' }}
+                  >
+                    <TextField
                       type="datetime-local"
+                      size="small"
+                      label="Vreme ulaska"
                       value={vremeIzmene.vrednost}
-                      max={trenutnoVreme ? uLokalniDatumVreme(new Date(trenutnoVreme)) : undefined}
                       onChange={(e) => setVremeIzmene({ ...vremeIzmene, vrednost: e.target.value })}
                       required
-                      style={{ padding: 8, maxWidth: '100%' }}
+                      slotProps={{
+                        inputLabel: { shrink: true },
+                        htmlInput: {
+                          max: trenutnoVreme ? uLokalniDatumVreme(new Date(trenutnoVreme)) : undefined,
+                        },
+                      }}
                     />
-                    <button type="submit" disabled={cuvamId === vozilo.id} style={{ padding: '8px 12px' }}>
+                    <Button type="submit" variant="contained" disabled={cuvamId === vozilo.id}>
                       Sačuvaj vreme
-                    </button>
-                    <button type="button" onClick={() => setVremeIzmene(null)} style={{ padding: '8px 12px' }}>Otkaži</button>
-                  </form>
+                    </Button>
+                    <Button type="button" variant="outlined" color="inherit" onClick={() => setVremeIzmene(null)}>
+                      Otkaži
+                    </Button>
+                  </Stack>
                 )}
                 {iznosZaNaplatu > 0 && (
-                  <button
+                  <Button
                     type="button"
+                    variant="contained"
+                    color="success"
                     onClick={() => evidentirajUplatu(vozilo)}
                     disabled={cuvamId === vozilo.id}
-                    style={{ padding: '9px 12px', background: '#16a34a', color: 'white', border: 0, borderRadius: 6 }}
                   >
-                    Evidentiraj uplatu · {formatDinara(iznosZaNaplatu)}
-                  </button>
+                    {cuvamId === vozilo.id ? 'Čuvam...' : `Evidentiraj uplatu · ${formatDinara(iznosZaNaplatu)}`}
+                  </Button>
                 )}
-                <button
+                <Button
                   type="button"
+                  variant="contained"
+                  color="error"
                   onClick={() => evidentirajIzlaz(vozilo)}
                   disabled={cuvamId === vozilo.id}
-                  style={{ padding: '9px 12px', background: '#dc2626', color: 'white', border: 0, borderRadius: 6 }}
                 >
                   {cuvamId === vozilo.id ? 'Čuvam...' : 'Evidentiraj izlaz'}
-                </button>
+                </Button>
                 {jeAdmin && (
-                  <button
+                  <Button
                     type="button"
+                    variant="outlined"
                     onClick={() => ukloniKaoGresku(vozilo)}
                     disabled={cuvamId === vozilo.id}
-                    style={{ padding: '9px 12px', color: '#991b1b', background: 'white', border: '1px solid #ef4444', borderRadius: 6 }}
+                    color="error"
                   >
                     Ukloni kao grešku
-                  </button>
+                  </Button>
                 )}
-              </div>
-            </article>
+              </Stack>
+              </CardContent>
+            </Card>
           )
         })}
-      </div>
-    </main>
+      </Stack>
+    </Container>
   )
 }
