@@ -334,10 +334,18 @@ export default function Pocetni({ session, onOdjava }) {
   if (prikaziPrekoracenja) {
     if (!jeAdmin) {
       return (
-        <div style={{ padding: 20 }}>
-          <p style={{ color: 'red' }}>⛔ Nemate pristup ovoj stranici.</p>
-          <button onClick={() => setPrikaziPrekoracenja(false)}>Nazad</button>
-        </div>
+        <Container maxWidth="sm" sx={{ py: 3 }}>
+          <Card variant="outlined">
+            <CardContent>
+              <Stack spacing={2} alignItems="flex-start">
+                <Alert severity="error">Nemate pristup ovoj stranici.</Alert>
+                <Button variant="outlined" onClick={() => setPrikaziPrekoracenja(false)}>
+                  Nazad
+                </Button>
+              </Stack>
+            </CardContent>
+          </Card>
+        </Container>
       )
     }
     return <Prekoracenja onZatvori={() => setPrikaziPrekoracenja(false)} />
@@ -346,10 +354,18 @@ export default function Pocetni({ session, onOdjava }) {
   if (prikaziAdmin) {
     if (!jeAdmin) {
       return (
-        <div style={{ padding: 20 }}>
-          <p style={{ color: 'red' }}>⛔ Nemate pristup ovoj stranici.</p>
-          <button onClick={() => setPrikaziAdmin(false)}>Nazad</button>
-        </div>
+        <Container maxWidth="sm" sx={{ py: 3 }}>
+          <Card variant="outlined">
+            <CardContent>
+              <Stack spacing={2} alignItems="flex-start">
+                <Alert severity="error">Nemate pristup ovoj stranici.</Alert>
+                <Button variant="outlined" onClick={() => setPrikaziAdmin(false)}>
+                  Nazad
+                </Button>
+              </Stack>
+            </CardContent>
+          </Card>
+        </Container>
       )
     }
     return <AdminPanel onZatvori={() => setPrikaziAdmin(false)} />
