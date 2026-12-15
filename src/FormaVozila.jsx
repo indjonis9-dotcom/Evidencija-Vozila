@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Alert, Box, Button, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material'
 import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
 import { ocistiTablicu } from './tablicaHelper'
@@ -78,13 +79,23 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
   }
 
   return (
-    <form onSubmit={handleSacuvaj} style={{ marginTop: 20, padding: 20, border: '1px solid #ddd', borderRadius: 8 }}>
-      <h3>Novo vozilo (popis)</h3>
-      {greska && <p style={{ color: 'red' }}>{greska}</p>}
+    <Paper
+      component="form"
+      onSubmit={handleSacuvaj}
+      variant="outlined"
+      sx={{ mt: 2, p: { xs: 2, sm: 3 } }}
+    >
+      <Typography component="h3" variant="h6" fontWeight={800} sx={{ mb: 2 }}>
+        Novo vozilo (popis)
+      </Typography>
+      {greska && <Alert severity="error" sx={{ mb: 2 }}>{greska}</Alert>}
 
-      <div style={{ marginBottom: 10 }}>
-        <label>Tablica *</label>
-        <div style={{ display: 'flex', gap: 5, marginTop: 4 }}>
+      <Stack spacing={2}>
+        <Box>
+          <Typography component="label" variant="body2" fontWeight={600} sx={{ display: 'block', mb: 0.75 }}>
+            Tablica *
+          </Typography>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'flex-start' }}>
           <TablicaAutocomplete
             value={tablica}
             onChange={setTablica}
@@ -92,49 +103,70 @@ export default function FormaVozila({ smenaId, portirId, onSacuvano, onOtkazi })
             required={true}
           />
           <SkenerTablice onSkenirano={(tablica) => setTablica(tablica)} />
-        </div>
-        <p style={{ fontSize: 11, color: '#666', margin: '4px 0 0 0' }}>
-          Ako vozilo nema tablicu, ukucaj NEPOZNATO
-        </p>
-      </div>
+          </Stack>
+          <Typography variant="caption" color="text.secondary">
+            Ako vozilo nema tablicu, ukucaj NEPOZNATO
+          </Typography>
+        </Box>
 
-      <div style={{ marginBottom: 10 }}>
-        <label>Firma</label>
-        <PretragaFirmi vrednost={firmaId} onPromena={setFirmaId} />
-      </div>
+        <Box>
+          <Typography component="label" variant="body2" fontWeight={600} sx={{ display: 'block', mb: 0.75 }}>
+            Firma
+          </Typography>
+          <PretragaFirmi vrednost={firmaId} onPromena={setFirmaId} />
+        </Box>
 
-      <div style={{ marginBottom: 10 }}>
-        <label>Tip vozila *</label>
-        <select value={tipVozila} onChange={(e) => setTipVozila(e.target.value)} style={{ width: '100%', padding: 8, marginTop: 4 }} required>
-          <option value="">— izaberi tip —</option>
-          <option value="kamion">Kamion</option>
-          <option value="kombi">Kombi</option>
-          <option value="putnicko">Putničko vozilo</option>
-          <option value="autobus">Autobus</option>
-        </select>
-      </div>
+        <TextField
+          select
+          fullWidth
+          required
+          label="Tip vozila"
+          value={tipVozila}
+          onChange={(e) => setTipVozila(e.target.value)}
+        >
+          <MenuItem value="">— izaberi tip —</MenuItem>
+          <MenuItem value="kamion">Kamion</MenuItem>
+          <MenuItem value="kombi">Kombi</MenuItem>
+          <MenuItem value="putnicko">Putničko vozilo</MenuItem>
+          <MenuItem value="autobus">Autobus</MenuItem>
+        </TextField>
 
-      <div style={{ marginBottom: 10 }}>
-        <label>Kategorija</label>
-        <select value={kategorija} onChange={(e) => setKategorija(e.target.value)} style={{ width: '100%', padding: 8, marginTop: 4 }}>
-          <option value="mesecni">Mesečni</option>
-          <option value="dnevni">Dnevni</option>
-          <option value="gost">Gost</option>
-          <option value="utovar_istovar">Utovar/Istovar</option>
-        </select>
-      </div>
+        <TextField
+          select
+          fullWidth
+          label="Kategorija"
+          value={kategorija}
+          onChange={(e) => setKategorija(e.target.value)}
+        >
+          <MenuItem value="mesecni">Mesečni</MenuItem>
+          <MenuItem value="dnevni">Dnevni</MenuItem>
+          <MenuItem value="gost">Gost</MenuItem>
+          <MenuItem value="utovar_istovar">Utovar/Istovar</MenuItem>
+        </TextField>
 
-      <div style={{ marginBottom: 15 }}>
-        <label>Napomena</label>
-        <input type="text" value={napomena} onChange={(e) => setNapomena(e.target.value)} placeholder="opciono" style={{ width: '100%', padding: 8, marginTop: 4 }} />
-      </div>
+        <TextField
+          fullWidth
+          label="Napomena"
+          value={napomena}
+          onChange={(e) => setNapomena(e.target.value)}
+          placeholder="Opciono"
+        />
 
-      <div style={{ display: 'flex', gap: 10 }}>
-        <button type="submit" disabled={cuvam} style={{ padding: '10px 20px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-          {cuvam ? 'Čuvam...' : 'Sačuvaj'}
-        </button>
-        <button type="button" onClick={onOtkazi} style={{ padding: '10px 20px' }}>Otkaži</button>
-      </div>
-    </form>
+        <Stack direction={{ xs: 'column-reverse', sm: 'row' }} spacing={1} justifyContent="flex-end">
+          <Button type="button" variant="outlined" color="inherit" onClick={onOtkazi}>
+            Otkaži
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            color="success"
+            disabled={cuvam}
+            startIcon={cuvam ? <CircularProgress size={18} color="inherit" /> : undefined}
+          >
+            {cuvam ? 'Čuvam...' : 'Sačuvaj'}
+          </Button>
+        </Stack>
+      </Stack>
+    </Paper>
   )
 }
