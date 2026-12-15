@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack } from '@mui/material'
 import { ocistiTablicu } from './tablicaHelper'
 
 export default function SkenerTablice({ onSkenirano }) {
@@ -151,112 +152,99 @@ export default function SkenerTablice({ onSkenirano }) {
   }
 
   return (
-    <div style={{ display: 'inline-block' }}>
-      {!kamera ? (
-        <div>
-          <button
-            type="button"
-            disabled={skeniram}
-            onClick={otvoriKameru}
-            style={{
-              padding: '8px 14px',
-              backgroundColor: skeniram ? '#9ca3af' : '#2563eb',
-              color: 'white',
-              border: 'none',
-              borderRadius: 6,
-              cursor: skeniram ? 'wait' : 'pointer',
-              fontWeight: 'bold',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            📷 {skeniram ? 'Čitam...' : 'Otvori kameru'}
-          </button>
-        </div>
-      ) : (
-        <div
-          role="dialog"
-          aria-modal="true"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 2000,
-            backgroundColor: 'rgba(0,0,0,0.88)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-          }}
+    <Box sx={{ display: 'inline-block' }}>
+      {!kamera && (
+        <Button
+          type="button"
+          variant="contained"
+          disabled={skeniram}
+          onClick={otvoriKameru}
+          startIcon={skeniram ? <CircularProgress size={18} color="inherit" /> : null}
+          sx={{ whiteSpace: 'nowrap' }}
         >
-          <div
-            style={{
-              width: 'min(92vw, 900px)',
-              backgroundColor: 'white',
-              borderRadius: 12,
-              padding: 16,
-              boxShadow: '0 14px 40px rgba(0,0,0,0.4)',
-            }}
-          >
-            <video
-              ref={videoRef}
-              autoPlay
-              muted
-              playsInline
-              style={{
-                display: 'block',
-                width: '100%',
-                maxHeight: '70vh',
-                aspectRatio: '16 / 10',
-                objectFit: 'cover',
-                backgroundColor: '#111',
-                borderRadius: 8,
-              }}
-            />
-            {!lampaPodrzana && (
-              <p style={{ fontSize: 16, color: '#666', margin: '10px 0' }}>
-                Lampa nije podržana u ovom pregledaču ili na ovom uređaju.
-              </p>
-            )}
-            {status && (
-              <p style={{ fontSize: 16, color: '#dc2626', margin: '8px 0', fontWeight: 'bold' }}>
-                {status}
-              </p>
-            )}
-            <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-              {lampaPodrzana && (
-                <button
-                  type="button"
-                  onClick={promeniLampu}
-                  style={{ padding: '14px 18px', border: '2px solid #ccc', borderRadius: 8, cursor: 'pointer', fontSize: 18, fontWeight: 'bold' }}
-                >
-                  {lampaUkljucena ? '🔦 Isključi lampu' : '🔦 Uključi lampu'}
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={skeniram}
-                onClick={slikajIzKamere}
-                style={{ padding: '14px 18px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer', fontSize: 18, fontWeight: 'bold' }}
-              >
-                {skeniram ? 'Čitam...' : 'Slikaj i prepoznaj'}
-              </button>
-              <button
-                type="button"
-                disabled={skeniram}
-                onClick={zatvoriKameru}
-                style={{ padding: '14px 18px', border: '2px solid #ccc', borderRadius: 8, cursor: 'pointer', fontSize: 18, fontWeight: 'bold' }}
-              >
-                Zatvori kameru
-              </button>
-            </div>
-          </div>
-        </div>
+          {skeniram ? 'Čitam...' : '📷 Otvori kameru'}
+        </Button>
       )}
 
-      {status && (
-        <div style={{ fontSize: 12, color: '#dc2626', marginTop: 4 }}>
+      <Dialog
+        open={Boolean(kamera)}
+        onClose={() => {
+          if (!skeniram) zatvoriKameru()
+        }}
+        maxWidth="md"
+        fullWidth
+        aria-labelledby="skener-tablice-naslov"
+        slotProps={{ paper: { sx: { bgcolor: 'grey.900', color: 'common.white' } } }}
+      >
+        <DialogTitle id="skener-tablice-naslov">Skeniranje registarske tablice</DialogTitle>
+        <DialogContent>
+          <Box
+            component="video"
+            ref={videoRef}
+            autoPlay
+            muted
+            playsInline
+            sx={{
+              display: 'block',
+              width: '100%',
+              maxHeight: '70vh',
+              aspectRatio: '16 / 10',
+              objectFit: 'cover',
+              bgcolor: 'common.black',
+              borderRadius: 1,
+            }}
+          />
+          {!lampaPodrzana && (
+            <Alert severity="info" sx={{ mt: 1.5 }}>
+              Lampa nije podržana u ovom pregledaču ili na ovom uređaju.
+            </Alert>
+          )}
+          {status && (
+            <Alert severity={status.includes('nije') || status.startsWith('Greška') ? 'error' : 'info'} sx={{ mt: 1.5 }}>
+              {status}
+            </Alert>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2, flexWrap: 'wrap', gap: 1 }}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ width: '100%' }}>
+            {lampaPodrzana && (
+              <Button
+                type="button"
+                variant="outlined"
+                color={lampaUkljucena ? 'warning' : 'inherit'}
+                onClick={promeniLampu}
+              >
+                {lampaUkljucena ? '🔦 Isključi lampu' : '🔦 Uključi lampu'}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="contained"
+              color="success"
+              disabled={skeniram}
+              onClick={slikajIzKamere}
+              startIcon={skeniram ? <CircularProgress size={18} color="inherit" /> : null}
+            >
+              {skeniram ? 'Čitam...' : 'Slikaj i prepoznaj'}
+            </Button>
+            <Button
+              type="button"
+              variant="outlined"
+              color="inherit"
+              disabled={skeniram}
+              onClick={zatvoriKameru}
+            >
+              Zatvori kameru
+            </Button>
+          </Stack>
+        </DialogActions>
+      </Dialog>
+
+      {status && !kamera && (
+        <Alert severity={status.includes('nije') || status.startsWith('Greška') ? 'error' : 'info'} sx={{ mt: 1 }}>
           {status}
-        </div>
+        </Alert>
       )}
-    </div>
+    </Box>
   )
 }
