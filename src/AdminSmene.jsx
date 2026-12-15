@@ -1,4 +1,22 @@
 import { useState, useEffect } from 'react'
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  MenuItem,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material'
 import { supabase } from './supabaseClient'
 
 export default function AdminSmene() {
@@ -40,7 +58,14 @@ export default function AdminSmene() {
     else setDetalji(data || [])
   }
 
-  if (ucitavam) return <p>Učitavam smene...</p>
+  if (ucitavam) {
+    return (
+      <Stack direction="row" spacing={1.5} alignItems="center" sx={{ py: 4, justifyContent: 'center' }}>
+        <CircularProgress size={22} />
+        <Typography color="text.secondary">Učitavam smene...</Typography>
+      </Stack>
+    )
+  }
 
   const prikazaneSmene = smene
     .filter(s => filterStatus === 'svi' || s.status === filterStatus)
@@ -57,99 +82,125 @@ export default function AdminSmene() {
   // Detalji izabrane smene
   if (izabranaSmena) {
     return (
-      <div>
-        <button onClick={() => setIzabranaSmena(null)} style={{ marginBottom: 15, padding: '6px 12px' }}>← Nazad na listu</button>
-        <h3>Smena — {new Date(izabranaSmena.vreme_pocetka).toLocaleString('sr-RS')}</h3>
-        <p>
-          <strong>Portir:</strong> {izabranaSmena.korisnici?.ime || '-'}<br />
-          <strong>Status:</strong> {izabranaSmena.status}<br />
-          <strong>Kraj:</strong> {izabranaSmena.vreme_kraja ? new Date(izabranaSmena.vreme_kraja).toLocaleString('sr-RS') : '-'}
-        </p>
+      <Box>
+        <Button variant="outlined" color="inherit" onClick={() => setIzabranaSmena(null)} sx={{ mb: 2 }}>
+          Nazad na listu
+        </Button>
+        <Typography component="h2" variant="h6" fontWeight={800} sx={{ mb: 2 }}>
+          Smena — {new Date(izabranaSmena.vreme_pocetka).toLocaleString('sr-RS')}
+        </Typography>
+        <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
+          <Stack spacing={1}>
+            <Typography><strong>Portir:</strong> {izabranaSmena.korisnici?.ime || '-'}</Typography>
+            <Typography>
+              <strong>Status:</strong>{' '}
+              <Chip
+                size="small"
+                color={izabranaSmena.status === 'u_toku' ? 'success' : 'default'}
+                label={izabranaSmena.status}
+              />
+            </Typography>
+            <Typography>
+              <strong>Kraj:</strong>{' '}
+              {izabranaSmena.vreme_kraja ? new Date(izabranaSmena.vreme_kraja).toLocaleString('sr-RS') : '-'}
+            </Typography>
+          </Stack>
+        </Paper>
 
-        <h4>Zapisi ({detalji.length})</h4>
+        <Typography component="h3" variant="h6" fontWeight={800} sx={{ mb: 1.5 }}>
+          Zapisi ({detalji.length})
+        </Typography>
         {detalji.length === 0 ? (
-          <p>Nema zapisa.</p>
+          <Alert severity="info">Nema zapisa.</Alert>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#eee' }}>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Tip</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Tablica</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Tip vozila</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Firma</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Vreme</th>
-              </tr>
-            </thead>
-            <tbody>
-              {detalji.map((d) => (
-                <tr key={d.id}>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{d.tip_unosa}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}><strong>{d.tablica}</strong></td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{d.tip_vozila}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{d.firme?.naziv || '-'}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{new Date(d.vreme).toLocaleTimeString('sr-RS')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <TableContainer component={Paper} variant="outlined">
+            <Table size="small" aria-label="Zapisi smene">
+              <TableHead>
+                <TableRow sx={{ bgcolor: 'action.hover' }}>
+                  <TableCell>Tip</TableCell>
+                  <TableCell>Tablica</TableCell>
+                  <TableCell>Tip vozila</TableCell>
+                  <TableCell>Firma</TableCell>
+                  <TableCell>Vreme</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {detalji.map((d) => (
+                  <TableRow key={d.id} hover>
+                    <TableCell>{d.tip_unosa}</TableCell>
+                    <TableCell sx={{ fontWeight: 700 }}>{d.tablica}</TableCell>
+                    <TableCell>{d.tip_vozila}</TableCell>
+                    <TableCell>{d.firme?.naziv || '-'}</TableCell>
+                    <TableCell>{new Date(d.vreme).toLocaleTimeString('sr-RS')}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
         )}
-      </div>
+      </Box>
     )
   }
 
   // Lista smena
   return (
-    <div>
-      <h3>Sve smene ({prikazaneSmene.length}/{smene.length})</h3>
-      {greska && <p style={{ color: 'red' }}>{greska}</p>}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} style={{ padding: 8 }}>
-          <option value="svi">Svi statusi</option>
-          <option value="u_toku">U toku</option>
-          <option value="zavrsena">Završene</option>
-        </select>
-        <select value={filterTip} onChange={(e) => setFilterTip(e.target.value)} style={{ padding: 8 }}>
-          <option value="sve">Sve smene</option>
-          <option value="dnevna">Dnevne</option>
-          <option value="nocna">Noćne</option>
-        </select>
-        <select value={sortiranje} onChange={(e) => setSortiranje(e.target.value)} style={{ padding: 8 }}>
-          <option value="najnovije">Najnovije prvo</option>
-          <option value="najstarije">Najstarije prvo</option>
-          <option value="portir">Po portiru</option>
-          <option value="status">Po statusu</option>
-        </select>
-      </div>
+    <Box>
+      <Typography component="h2" variant="h6" fontWeight={800} sx={{ mb: 2 }}>
+        Sve smene ({prikazaneSmene.length}/{smene.length})
+      </Typography>
+      {greska && <Alert severity="error" sx={{ mb: 2 }}>{greska}</Alert>}
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
+        <TextField select size="small" label="Status" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+          <MenuItem value="svi">Svi statusi</MenuItem>
+          <MenuItem value="u_toku">U toku</MenuItem>
+          <MenuItem value="zavrsena">Završene</MenuItem>
+        </TextField>
+        <TextField select size="small" label="Tip smene" value={filterTip} onChange={(e) => setFilterTip(e.target.value)}>
+          <MenuItem value="sve">Sve smene</MenuItem>
+          <MenuItem value="dnevna">Dnevne</MenuItem>
+          <MenuItem value="nocna">Noćne</MenuItem>
+        </TextField>
+        <TextField select size="small" label="Sortiraj" value={sortiranje} onChange={(e) => setSortiranje(e.target.value)}>
+          <MenuItem value="najnovije">Najnovije prvo</MenuItem>
+          <MenuItem value="najstarije">Najstarije prvo</MenuItem>
+          <MenuItem value="portir">Po portiru</MenuItem>
+          <MenuItem value="status">Po statusu</MenuItem>
+        </TextField>
+      </Stack>
       {prikazaneSmene.length === 0 ? (
-        <p>Nema smena.</p>
+        <Alert severity="info">Nema smena.</Alert>
       ) : (
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ backgroundColor: '#eee' }}>
-              <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Datum</th>
-              <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Portir</th>
-              <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Početak</th>
-              <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Kraj</th>
-              <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Status</th>
-              <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Akcija</th>
-            </tr>
-          </thead>
-          <tbody>
-            {prikazaneSmene.map((s) => (
-              <tr key={s.id}>
-                <td style={{ border: '1px solid #ccc', padding: 6 }}>{new Date(s.vreme_pocetka).toLocaleDateString('sr-RS')}</td>
-                <td style={{ border: '1px solid #ccc', padding: 6 }}>{s.korisnici?.ime || '-'}</td>
-                <td style={{ border: '1px solid #ccc', padding: 6 }}>{new Date(s.vreme_pocetka).toLocaleTimeString('sr-RS')}</td>
-                <td style={{ border: '1px solid #ccc', padding: 6 }}>{s.vreme_kraja ? new Date(s.vreme_kraja).toLocaleTimeString('sr-RS') : '-'}</td>
-                <td style={{ border: '1px solid #ccc', padding: 6 }}>{s.status}</td>
-                <td style={{ border: '1px solid #ccc', padding: 6 }}>
-                  <button onClick={() => handleOtvoriSmenu(s)} style={{ padding: '4px 8px' }}>Otvori</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <TableContainer component={Paper} variant="outlined">
+          <Table size="small" aria-label="Smene">
+            <TableHead>
+              <TableRow sx={{ bgcolor: 'action.hover' }}>
+                <TableCell>Datum</TableCell>
+                <TableCell>Portir</TableCell>
+                <TableCell>Početak</TableCell>
+                <TableCell>Kraj</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell align="right">Akcija</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {prikazaneSmene.map((s) => (
+                <TableRow key={s.id} hover>
+                  <TableCell>{new Date(s.vreme_pocetka).toLocaleDateString('sr-RS')}</TableCell>
+                  <TableCell>{s.korisnici?.ime || '-'}</TableCell>
+                  <TableCell>{new Date(s.vreme_pocetka).toLocaleTimeString('sr-RS')}</TableCell>
+                  <TableCell>{s.vreme_kraja ? new Date(s.vreme_kraja).toLocaleTimeString('sr-RS') : '-'}</TableCell>
+                  <TableCell>
+                    <Chip size="small" label={s.status} color={s.status === 'u_toku' ? 'success' : 'default'} />
+                  </TableCell>
+                  <TableCell align="right">
+                    <Button size="small" variant="outlined" onClick={() => handleOtvoriSmenu(s)}>Otvori</Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
-    </div>
+    </Box>
   )
 }
