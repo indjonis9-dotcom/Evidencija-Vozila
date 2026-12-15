@@ -1,4 +1,22 @@
 import { useState, useEffect } from 'react'
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  MenuItem,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material'
 import { supabase } from './supabaseClient'
 
 export default function AdminKorisnici() {
@@ -64,7 +82,14 @@ export default function AdminKorisnici() {
     else ucitajKorisnike()
   }
 
-  if (ucitavam) return <p>Učitavam korisnike...</p>
+  if (ucitavam) {
+    return (
+      <Stack direction="row" spacing={1.5} alignItems="center" sx={{ py: 4, justifyContent: 'center' }}>
+        <CircularProgress size={22} />
+        <Typography color="text.secondary">Učitavam korisnike...</Typography>
+      </Stack>
+    )
+  }
 
   const prikazaniKorisnici = korisnici
     .filter(k => filterUloga === 'sve' || k.uloga === filterUloga)
@@ -76,74 +101,125 @@ export default function AdminKorisnici() {
     })
 
   return (
-    <div>
-      <h3>Korisnici ({korisnici.length})</h3>
-      {greska && <p style={{ color: 'red' }}>{greska}</p>}
-      {poruka && <p style={{ color: 'green' }}>{poruka}</p>}
+    <Box>
+      <Typography component="h2" variant="h6" fontWeight={800} sx={{ mb: 2 }}>
+        Korisnici ({korisnici.length})
+      </Typography>
+      {greska && <Alert severity="error" sx={{ mb: 2 }}>{greska}</Alert>}
+      {poruka && <Alert severity="success" sx={{ mb: 2 }}>{poruka}</Alert>}
 
-      <div style={{ marginBottom: 20, padding: 15, backgroundColor: '#fff9e6', border: '1px solid #ffcc00', borderRadius: 8 }}>
-        <strong>⚠️ Napomena:</strong> Za dodavanje novog portira, prvo ga dodajte ovde, a zatim u <strong>Supabase → Authentication → Users → Add user</strong> sa istim email-om. Kada se portir prvi put prijavi, automatski će se povezati sa ovim unosom.
-      </div>
+      <Alert severity="warning" sx={{ mb: 2 }}>
+        <strong>Napomena:</strong> Za dodavanje novog portira, prvo ga dodajte ovde, a zatim u{' '}
+        <strong>Supabase → Authentication → Users → Add user</strong> sa istim email-om. Kada se portir prvi put
+        prijavi, automatski će se povezati sa ovim unosom.
+      </Alert>
 
-      <form onSubmit={handleDodaj} style={{ marginBottom: 20, padding: 15, border: '1px solid #ddd', borderRadius: 8 }}>
-        <h4>Novi korisnik</h4>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <input placeholder="Ime i prezime" value={forma.ime} onChange={(e) => setForma({ ...forma, ime: e.target.value })} required style={{ flex: 1, padding: 6 }} />
-          <input type="email" placeholder="Email (za registraciju)" value={forma.email} onChange={(e) => setForma({ ...forma, email: e.target.value })} required style={{ flex: 1, padding: 6 }} />
-          <select value={forma.uloga} onChange={(e) => setForma({ ...forma, uloga: e.target.value })} style={{ padding: 6 }}>
-            <option value="portir">Portir</option>
-            <option value="admin">Admin</option>
-          </select>
-          <button type="submit" disabled={dodajem} style={{ padding: '6px 15px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 4 }}>
+      <Paper component="form" onSubmit={handleDodaj} variant="outlined" sx={{ p: { xs: 2, sm: 3 }, mb: 2 }}>
+        <Typography component="h3" variant="subtitle1" fontWeight={800} sx={{ mb: 1.5 }}>
+          Novi korisnik
+        </Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: '2fr 2fr 1fr auto' }, gap: 1.5 }}>
+          <TextField
+            fullWidth
+            required
+            label="Ime i prezime"
+            value={forma.ime}
+            onChange={(e) => setForma({ ...forma, ime: e.target.value })}
+          />
+          <TextField
+            fullWidth
+            required
+            type="email"
+            label="Email (za registraciju)"
+            value={forma.email}
+            onChange={(e) => setForma({ ...forma, email: e.target.value })}
+          />
+          <TextField
+            select
+            label="Uloga"
+            value={forma.uloga}
+            onChange={(e) => setForma({ ...forma, uloga: e.target.value })}
+            fullWidth
+            sx={{ minWidth: { sm: 140 } }}
+          >
+            <MenuItem value="portir">Portir</MenuItem>
+            <MenuItem value="admin">Admin</MenuItem>
+          </TextField>
+          <Button
+            type="submit"
+            variant="contained"
+            color="success"
+            disabled={dodajem}
+            sx={{ minHeight: 56, alignSelf: 'start' }}
+            startIcon={dodajem ? <CircularProgress size={18} color="inherit" /> : undefined}
+          >
             {dodajem ? 'Dodajem...' : 'Dodaj'}
-          </button>
-        </div>
-      </form>
+          </Button>
+        </Box>
+      </Paper>
 
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-        <select value={filterUloga} onChange={(e) => setFilterUloga(e.target.value)} style={{ padding: 8 }}>
-          <option value="sve">Sve uloge</option>
-          <option value="portir">Portir</option>
-          <option value="admin">Admin</option>
-        </select>
-        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} style={{ padding: 8 }}>
-          <option value="svi">Svi statusi</option>
-          <option value="aktivan">Aktivni</option>
-          <option value="neaktivan">Neaktivni</option>
-        </select>
-        <select value={sortiranje} onChange={(e) => setSortiranje(e.target.value)} style={{ padding: 8 }}>
-          <option value="ime">Po imenu</option>
-          <option value="uloga">Po ulozi</option>
-          <option value="status">Po statusu</option>
-        </select>
-      </div>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
+        <TextField select size="small" label="Uloga" value={filterUloga} onChange={(e) => setFilterUloga(e.target.value)}>
+          <MenuItem value="sve">Sve uloge</MenuItem>
+          <MenuItem value="portir">Portir</MenuItem>
+          <MenuItem value="admin">Admin</MenuItem>
+        </TextField>
+        <TextField select size="small" label="Status" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+          <MenuItem value="svi">Svi statusi</MenuItem>
+          <MenuItem value="aktivan">Aktivni</MenuItem>
+          <MenuItem value="neaktivan">Neaktivni</MenuItem>
+        </TextField>
+        <TextField select size="small" label="Sortiraj" value={sortiranje} onChange={(e) => setSortiranje(e.target.value)}>
+          <MenuItem value="ime">Po imenu</MenuItem>
+          <MenuItem value="uloga">Po ulozi</MenuItem>
+          <MenuItem value="status">Po statusu</MenuItem>
+        </TextField>
+      </Stack>
 
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-        <thead>
-          <tr style={{ backgroundColor: '#eee' }}>
-            <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Ime</th>
-            <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Uloga</th>
-            <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Status</th>
-            <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Akcije</th>
-          </tr>
-        </thead>
-        <tbody>
-          {prikazaniKorisnici.map((k) => (
-            <tr key={k.id}>
-              <td style={{ border: '1px solid #ccc', padding: 6 }}>{k.ime}</td>
-              <td style={{ border: '1px solid #ccc', padding: 6 }}>{k.uloga}</td>
-              <td style={{ border: '1px solid #ccc', padding: 6 }}>{k.aktivan ? '✅ Aktivan' : '❌ Neaktivan'}</td>
-              <td style={{ border: '1px solid #ccc', padding: 6 }}>
-                {k.aktivan ? (
-                  <button onClick={() => handleDeaktiviraj(k)} style={{ padding: '4px 8px', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: 4 }}>Deaktiviraj</button>
-                ) : (
-                  <button onClick={() => handleAktiviraj(k)} style={{ padding: '4px 8px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 4 }}>Aktiviraj</button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+      <TableContainer component={Paper} variant="outlined">
+        <Table size="small" aria-label="Korisnici">
+          <TableHead>
+            <TableRow sx={{ bgcolor: 'action.hover' }}>
+              <TableCell>Ime</TableCell>
+              <TableCell>Uloga</TableCell>
+              <TableCell>Status</TableCell>
+              <TableCell align="right">Akcije</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {prikazaniKorisnici.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={4} align="center">
+                  <Typography color="text.secondary" sx={{ py: 2 }}>Nema korisnika za izabrane filtere.</Typography>
+                </TableCell>
+              </TableRow>
+            ) : prikazaniKorisnici.map((k) => (
+              <TableRow key={k.id} hover>
+                <TableCell sx={{ fontWeight: 700 }}>{k.ime}</TableCell>
+                <TableCell>{k.uloga}</TableCell>
+                <TableCell>
+                  <Chip
+                    size="small"
+                    label={k.aktivan ? 'Aktivan' : 'Neaktivan'}
+                    color={k.aktivan ? 'success' : 'default'}
+                  />
+                </TableCell>
+                <TableCell align="right">
+                  {k.aktivan ? (
+                    <Button size="small" variant="contained" color="error" onClick={() => handleDeaktiviraj(k)}>
+                      Deaktiviraj
+                    </Button>
+                  ) : (
+                    <Button size="small" variant="contained" color="success" onClick={() => handleAktiviraj(k)}>
+                      Aktiviraj
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Box>
   )
 }

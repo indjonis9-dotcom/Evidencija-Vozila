@@ -1,4 +1,21 @@
 import { useEffect, useState } from 'react'
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material'
 import { supabase } from './supabaseClient'
 
 const praznaForma = { naziv: '', email: '', aktivan: true }
@@ -68,71 +85,94 @@ export default function AdminPrimaoci() {
   }
 
   return (
-    <div>
-      <h3>📧 E-mail primaoci</h3>
-      <form onSubmit={dodaj} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
-        <input
-          type="text"
-          placeholder="Naziv"
-          value={forma.naziv}
-          onChange={(e) => setForma({ ...forma, naziv: e.target.value })}
-          required
-          style={{ flex: 1, minWidth: 160, padding: 8 }}
-        />
-        <input
-          type="email"
-          placeholder="email@primer.com"
-          value={forma.email}
-          onChange={(e) => setForma({ ...forma, email: e.target.value })}
-          required
-          style={{ flex: 1, minWidth: 180, padding: 8 }}
-        />
-        <button type="submit" style={{ padding: '8px 16px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-          Dodaj
-        </button>
-      </form>
+    <Box>
+      <Typography component="h2" variant="h6" fontWeight={800} sx={{ mb: 2 }}>
+        E-mail primaoci
+      </Typography>
+      <Paper component="form" onSubmit={dodaj} variant="outlined" sx={{ p: { xs: 2, sm: 3 }, mb: 2 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr)) auto' }, gap: 1.5 }}>
+          <TextField
+            fullWidth
+            required
+            label="Naziv"
+            value={forma.naziv}
+            onChange={(e) => setForma({ ...forma, naziv: e.target.value })}
+          />
+          <TextField
+            fullWidth
+            required
+            type="email"
+            label="E-mail"
+            placeholder="email@primer.com"
+            value={forma.email}
+            onChange={(e) => setForma({ ...forma, email: e.target.value })}
+          />
+          <Button type="submit" variant="contained" color="success" sx={{ minHeight: 56, flexShrink: 0 }}>
+            Dodaj
+          </Button>
+        </Box>
+      </Paper>
 
-      {poruka && <p style={{ fontWeight: 'bold' }}>{poruka}</p>}
-      {ucitavam ? (
-        <p>Učitavam primaoce...</p>
-      ) : (
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr>
-              <th style={{ border: '1px solid #ccc', padding: 8, textAlign: 'left' }}>Naziv</th>
-              <th style={{ border: '1px solid #ccc', padding: 8, textAlign: 'left' }}>Email</th>
-              <th style={{ border: '1px solid #ccc', padding: 8, textAlign: 'center' }}>Status</th>
-              <th style={{ border: '1px solid #ccc', padding: 8 }}></th>
-            </tr>
-          </thead>
-          <tbody>
-            {primaoci.map((primaoc) => (
-              <tr key={primaoc.id}>
-                <td style={{ border: '1px solid #ccc', padding: 8 }}>{primaoc.naziv}</td>
-                <td style={{ border: '1px solid #ccc', padding: 8 }}>{primaoc.email}</td>
-                <td style={{ border: '1px solid #ccc', padding: 8, textAlign: 'center' }}>
-                  {primaoc.aktivan ? 'Aktivan' : 'Neaktivan'}
-                </td>
-                <td style={{ border: '1px solid #ccc', padding: 8, textAlign: 'center' }}>
-                  <button onClick={() => izmeniStatus(primaoc)} style={{ marginRight: 6, cursor: 'pointer' }}>
-                    {primaoc.aktivan ? 'Deaktiviraj' : 'Aktiviraj'}
-                  </button>
-                  <button onClick={() => obrisi(primaoc)} style={{ color: '#b91c1c', cursor: 'pointer' }}>
-                    Obriši
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {primaoci.length === 0 && (
-              <tr>
-                <td colSpan={4} style={{ border: '1px solid #ccc', padding: 12, textAlign: 'center', color: '#666' }}>
-                  Nema definisanih primaoca.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      {poruka && (
+        <Alert severity={poruka.startsWith('❌') ? 'error' : 'success'} sx={{ mb: 2 }}>
+          {poruka.replace(/^[✅❌]\s*/, '')}
+        </Alert>
       )}
-    </div>
+      {ucitavam ? (
+        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ py: 4, justifyContent: 'center' }}>
+          <CircularProgress size={22} />
+          <Typography color="text.secondary">Učitavam primaoce...</Typography>
+        </Stack>
+      ) : (
+        <TableContainer component={Paper} variant="outlined">
+          <Table size="small" aria-label="E-mail primaoci">
+            <TableHead>
+              <TableRow sx={{ bgcolor: 'action.hover' }}>
+                <TableCell>Naziv</TableCell>
+                <TableCell>E-mail</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell align="right">Akcije</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {primaoci.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={4} align="center">
+                    <Typography color="text.secondary" sx={{ py: 2 }}>Nema definisanih primaoca.</Typography>
+                  </TableCell>
+                </TableRow>
+              ) : primaoci.map((primaoc) => (
+                <TableRow key={primaoc.id} hover>
+                  <TableCell sx={{ fontWeight: 700 }}>{primaoc.naziv}</TableCell>
+                  <TableCell>{primaoc.email}</TableCell>
+                  <TableCell>
+                    <Chip
+                      size="small"
+                      label={primaoc.aktivan ? 'Aktivan' : 'Neaktivan'}
+                      color={primaoc.aktivan ? 'success' : 'default'}
+                    />
+                  </TableCell>
+                  <TableCell align="right">
+                    <Stack direction="row" spacing={1} justifyContent="flex-end">
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color={primaoc.aktivan ? 'warning' : 'success'}
+                        onClick={() => izmeniStatus(primaoc)}
+                      >
+                        {primaoc.aktivan ? 'Deaktiviraj' : 'Aktiviraj'}
+                      </Button>
+                      <Button size="small" variant="outlined" color="error" onClick={() => obrisi(primaoc)}>
+                        Obriši
+                      </Button>
+                    </Stack>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
+    </Box>
   )
 }
