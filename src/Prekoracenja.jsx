@@ -1,4 +1,20 @@
 import { useState } from 'react'
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material'
 import { supabase } from './supabaseClient'
 import { izracunajMaksimumPoDanuISmeni } from './popisHelper'
 
@@ -133,100 +149,125 @@ export default function Prekoracenja({ onZatvori }) {
   }
 
   return (
-    <div style={{ padding: 20, maxWidth: 800, margin: 'auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2>Provera prekoračenja</h2>
-        <button onClick={onZatvori} style={{ padding: '6px 12px' }}>Zatvori</button>
-      </div>
+    <Box sx={{ maxWidth: 1000, mx: 'auto', p: { xs: 1.5, sm: 2.5 } }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2} sx={{ mb: 1 }}>
+        <Typography component="h2" variant="h5" fontWeight={800}>
+          Provera prekoračenja
+        </Typography>
+        <Button variant="outlined" onClick={onZatvori}>Zatvori</Button>
+      </Stack>
 
-      <p style={{ color: '#666', fontSize: 14 }}>
+      <Typography color="text.secondary" sx={{ mb: 2 }}>
         Računaju se samo <strong>kamion, kombi i autobus</strong>. Putnička vozila se ne računaju.
         Prekoračenje se računa <strong>po danu</strong> — maksimalan broj vozila u jednom popisu tog dana.
-      </p>
+      </Typography>
 
-      <div style={{ marginBottom: 20, display: 'flex', gap: 10, alignItems: 'center' }}>
-        <label><strong>Mesec:</strong></label>
-        <input
-          type="month"
-          value={mesec}
-          onChange={(e) => setMesec(e.target.value)}
-          style={{ padding: 8 }}
-        />
-        <button
-          onClick={handleProveri}
-          disabled={ucitavam}
-          style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}
-        >
-          {ucitavam ? 'Proveravam...' : 'Proveri prekoračenja'}
-        </button>
-      </div>
+      <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}>
+          <TextField
+            type="month"
+            label="Mesec"
+            value={mesec}
+            onChange={(e) => setMesec(e.target.value)}
+            InputLabelProps={{ shrink: true }}
+            sx={{ minWidth: { sm: 220 } }}
+          />
+          <Button
+            variant="contained"
+            onClick={handleProveri}
+            disabled={ucitavam}
+            startIcon={ucitavam ? <CircularProgress size={18} color="inherit" /> : null}
+          >
+            {ucitavam ? 'Proveravam...' : 'Proveri prekoračenja'}
+          </Button>
+        </Stack>
+      </Paper>
 
-      {greska && <p style={{ color: 'red' }}>{greska}</p>}
+      {greska && <Alert severity="error" sx={{ mb: 2 }}>{greska}</Alert>}
 
       {provereno && rezultati.length === 0 && (
-        <p style={{ color: 'green' }}>✅ Nema prekoračenja za izabrani mesec.</p>
+        <Alert severity="success" sx={{ mb: 2 }}>Nema prekoračenja za izabrani mesec.</Alert>
       )}
 
       {rezultati.length > 0 && (
         <>
-          <h3>Zbirna tabela prekoračenja</h3>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#eee' }}>
-                <th style={{ border: '1px solid #ccc', padding: 8, textAlign: 'left' }}>Firma</th>
-                <th style={{ border: '1px solid #ccc', padding: 8, textAlign: 'left' }}>Dozvoljeno</th>
-                <th style={{ border: '1px solid #ccc', padding: 8, textAlign: 'left' }}>Max u danu</th>
-                <th style={{ border: '1px solid #ccc', padding: 8, textAlign: 'left' }}>Dana sa prekoračenjem</th>
-                <th style={{ border: '1px solid #ccc', padding: 8, textAlign: 'left' }}>Ukupno prekoračenje</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rezultati.map((r) => (
-                <tr key={r.firma_id}>
-                  <td style={{ border: '1px solid #ccc', padding: 8 }}><strong>{r.naziv}</strong></td>
-                  <td style={{ border: '1px solid #ccc', padding: 8 }}>{r.dozvoljeno}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 8 }}>{r.max_stvarno}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 8 }}>{r.broj_dana}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 8, color: 'red' }}><strong>{r.ukupno_prekoracenje}</strong></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
+            Zbirna tabela prekoračenja
+          </Typography>
+          <TableContainer component={Paper} variant="outlined" sx={{ mb: 3 }}>
+            <Table size="small">
+              <TableHead>
+                <TableRow sx={{ bgcolor: 'action.hover' }}>
+                  <TableCell>Firma</TableCell>
+                  <TableCell align="right">Dozvoljeno</TableCell>
+                  <TableCell align="right">Max u danu</TableCell>
+                  <TableCell align="right">Dana sa prekoračenjem</TableCell>
+                  <TableCell align="right">Ukupno prekoračenje</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rezultati.map((r) => (
+                  <TableRow key={r.firma_id} hover>
+                    <TableCell><strong>{r.naziv}</strong></TableCell>
+                    <TableCell align="right">{r.dozvoljeno}</TableCell>
+                    <TableCell align="right">{r.max_stvarno}</TableCell>
+                    <TableCell align="right">{r.broj_dana}</TableCell>
+                    <TableCell align="right" sx={{ color: 'error.main', fontWeight: 700 }}>
+                      {r.ukupno_prekoracenje}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
 
-          <h3 style={{ marginTop: 30 }}>Detalji po danima</h3>
-          {detalji.map((d) => (
-            <div key={d.naziv} style={{ marginBottom: 20, padding: 15, border: '1px solid #ddd', borderRadius: 8 }}>
-              <h4 style={{ marginTop: 0 }}>{d.naziv}</h4>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr style={{ backgroundColor: '#f5f5f5' }}>
-                    <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Datum</th>
-                    <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Broj vozila</th>
-                    <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Prekoračenje</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.detalji.map((det) => (
-                    <tr key={det.datum}>
-                      <td style={{ border: '1px solid #ccc', padding: 6 }}>{det.datum}</td>
-                      <td style={{ border: '1px solid #ccc', padding: 6 }}>{det.stvarno}</td>
-                      <td style={{ border: '1px solid #ccc', padding: 6, color: 'red' }}>{det.prekoracenje}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ))}
+          <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
+            Detalji po danima
+          </Typography>
+          <Stack spacing={2}>
+            {detalji.map((d) => (
+              <Paper key={d.naziv} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 } }}>
+                <Typography component="h4" variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>
+                  {d.naziv}
+                </Typography>
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow sx={{ bgcolor: 'action.hover' }}>
+                        <TableCell>Datum</TableCell>
+                        <TableCell align="right">Broj vozila</TableCell>
+                        <TableCell align="right">Prekoračenje</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {d.detalji.map((det) => (
+                        <TableRow key={det.datum} hover>
+                          <TableCell>{det.datum}</TableCell>
+                          <TableCell align="right">{det.stvarno}</TableCell>
+                          <TableCell align="right" sx={{ color: 'error.main', fontWeight: 700 }}>
+                            {det.prekoracenje}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </Paper>
+            ))}
+          </Stack>
 
-          <button
+          <Button
+            variant="contained"
+            color="success"
             onClick={handleSacuvaj}
             disabled={ucitavam}
-            style={{ marginTop: 20, padding: '10px 20px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}
+            startIcon={ucitavam ? <CircularProgress size={18} color="inherit" /> : null}
+            sx={{ mt: 2 }}
           >
-            💾 Sačuvaj u bazu
-          </button>
+            {ucitavam ? 'Čuvam...' : '💾 Sačuvaj u bazu'}
+          </Button>
         </>
       )}
-    </div>
+    </Box>
   )
 }
