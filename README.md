@@ -12,6 +12,10 @@ Administratorsko uklanjanje vozila kao greške zahteva i migraciju
 Naknadno dodavanje propuštenog dnevnog vozila zahteva migraciju
 `supabase/migrations/20261207114900_add_missed_daily_vehicle.sql`.
 
+Ograničenje kreiranja mesečnih firmi na aktivne administratore zahteva migraciju
+`supabase/migrations/20261215154500_restrict_monthly_firm_creation_to_admins.sql`.
+Brzo dodavanje firme iz pretrage i forma za neadministratore kreiraju dnevnu firmu.
+
 Evidencija naplate dnevnih vozila zahteva migraciju
 `supabase/migrations/20261215152500_evidencija_naplata_dnevnih_vozila.sql`.
 Pre korišćenja ekrana naplate, primeniti je u Supabase SQL Editor-u. Naplate

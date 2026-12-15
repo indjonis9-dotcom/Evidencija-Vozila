@@ -79,7 +79,7 @@ export default function PretragaFirmi({ vrednost, onPromena, placeholder = 'Ukuc
       .from('firme')
       .insert({
         naziv: naziv,
-        kategorija: 'mesecni',
+        kategorija: 'dnevni',
         aktivan: true,
       })
       .select()
@@ -163,7 +163,7 @@ export default function PretragaFirmi({ vrednost, onPromena, placeholder = 'Ukuc
                   onClick={handleDodajNovu}
                   disabled={dodajemNovu}
                 >
-                  {dodajemNovu ? 'Dodajem...' : `Dodaj firmu "${tekst.trim()}"`}
+                  {dodajemNovu ? 'Dodajem...' : `Dodaj dnevnu firmu "${tekst.trim()}"`}
                 </Button>
               )}
             </Box>

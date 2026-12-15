@@ -513,7 +513,11 @@ export default function Pocetni({ session, onOdjava }) {
           </Stack>
 
           {prikaziFormuFirme && (
-            <FormaFirma onSacuvano={() => setPrikaziFormuFirme(false)} onOtkazi={() => setPrikaziFormuFirme(false)} />
+            <FormaFirma
+              jeAdmin={jeAdmin}
+              onSacuvano={() => setPrikaziFormuFirme(false)}
+              onOtkazi={() => setPrikaziFormuFirme(false)}
+            />
           )}
           {prikaziFormuVozila && (
             <FormaNovoVozilo onSacuvano={() => setPrikaziFormuVozila(false)} onOtkazi={() => setPrikaziFormuVozila(false)} />

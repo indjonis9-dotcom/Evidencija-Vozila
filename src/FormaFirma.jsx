@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Alert, Button, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material'
 import { supabase } from './supabaseClient'
 
-export default function FormaFirma({ onSacuvano, onOtkazi }) {
+export default function FormaFirma({ onSacuvano, onOtkazi, jeAdmin = false }) {
   const [naziv, setNaziv] = useState('')
-  const [kategorija, setKategorija] = useState('mesecni')
+  const [kategorija, setKategorija] = useState(jeAdmin ? 'mesecni' : 'dnevni')
   const [brojMesta, setBrojMesta] = useState('')
   const [napomena, setNapomena] = useState('')
   const [greska, setGreska] = useState(null)
@@ -23,8 +23,8 @@ export default function FormaFirma({ onSacuvano, onOtkazi }) {
 
     const { error } = await supabase.from('firme').insert({
       naziv: naziv.trim(),
-      kategorija: kategorija,
-      broj_mesta: kategorija === 'mesecni' && brojMesta ? parseInt(brojMesta) : null,
+      kategorija: jeAdmin ? kategorija : 'dnevni',
+      broj_mesta: jeAdmin && kategorija === 'mesecni' && brojMesta ? parseInt(brojMesta) : null,
       napomena: napomena.trim() || null,
       aktivan: true,
     })
@@ -37,7 +37,7 @@ export default function FormaFirma({ onSacuvano, onOtkazi }) {
     }
 
     setNaziv('')
-    setKategorija('mesecni')
+    setKategorija(jeAdmin ? 'mesecni' : 'dnevni')
     setBrojMesta('')
     setNapomena('')
     onSacuvano()
@@ -71,20 +71,24 @@ export default function FormaFirma({ onSacuvano, onOtkazi }) {
           placeholder="npr. Transport DOO"
         />
 
-        <TextField
-          select
-          fullWidth
-          label="Kategorija"
-          value={kategorija}
-          onChange={(e) => setKategorija(e.target.value)}
-        >
-          <MenuItem value="mesecni">Mesečni</MenuItem>
-          <MenuItem value="dnevni">Dnevni</MenuItem>
-          <MenuItem value="gost">Gost</MenuItem>
-          <MenuItem value="utovar_istovar">Utovar/Istovar</MenuItem>
-        </TextField>
+        {jeAdmin ? (
+          <TextField
+            select
+            fullWidth
+            label="Kategorija"
+            value={kategorija}
+            onChange={(e) => setKategorija(e.target.value)}
+          >
+            <MenuItem value="mesecni">Mesečni</MenuItem>
+            <MenuItem value="dnevni">Dnevni</MenuItem>
+            <MenuItem value="gost">Gost</MenuItem>
+            <MenuItem value="utovar_istovar">Utovar/Istovar</MenuItem>
+          </TextField>
+        ) : (
+          <TextField fullWidth label="Kategorija" value="dnevni" disabled />
+        )}
 
-        {kategorija === 'mesecni' && (
+        {jeAdmin && kategorija === 'mesecni' && (
           <TextField
             fullWidth
             type="number"
