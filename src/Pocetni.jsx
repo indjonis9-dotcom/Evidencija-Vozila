@@ -521,10 +521,10 @@ export default function Pocetni({ session, onOdjava }) {
                   <CardActionArea onClick={() => setMod('popis')} sx={{ p: 1 }}>
                     <CardContent>
                       <Stack direction="row" alignItems="center" spacing={1}>
-                        <Assignment color="primary" />
+                        <Assignment color="primary" fontSize="large" />
                         <Box>
-                          <Typography fontWeight={800}>Popis</Typography>
-                          <Typography variant="body2" color="text.secondary">Zatečeno stanje</Typography>
+                            <Typography variant="h6" fontWeight={800}>Popis</Typography>
+                            <Typography variant="body1" color="text.secondary">Zatečeno stanje</Typography>
                         </Box>
                       </Stack>
                     </CardContent>
@@ -534,10 +534,10 @@ export default function Pocetni({ session, onOdjava }) {
                   <CardActionArea onClick={() => setMod('evidencija')} sx={{ p: 1 }}>
                     <CardContent>
                       <Stack direction="row" alignItems="center" spacing={1}>
-                        <SwapHoriz color="success" />
+                        <SwapHoriz color="success" fontSize="large" />
                         <Box>
-                          <Typography fontWeight={800}>Evidencija</Typography>
-                          <Typography variant="body2" color="text.secondary">Ulaz / izlaz</Typography>
+                          <Typography variant="h6" fontWeight={800}>Evidencija</Typography>
+                          <Typography variant="body1" color="text.secondary">Ulaz / izlaz</Typography>
                         </Box>
                       </Stack>
                     </CardContent>
@@ -551,10 +551,10 @@ export default function Pocetni({ session, onOdjava }) {
                 <CardActionArea onClick={() => setPrikaziDnevnaVozila(true)} sx={{ p: 0.5 }}>
                   <CardContent>
                     <Stack direction="row" alignItems="center" spacing={1}>
-                      <LocalShipping color="success" />
+                      <LocalShipping color="success" fontSize="large" />
                       <Box>
-                        <Typography fontWeight={800}>Prisutna dnevna vozila</Typography>
-                        <Typography variant="body2" color="success.dark">
+                        <Typography variant="h6" fontWeight={800}>Prisutna dnevna vozila</Typography>
+                        <Typography variant="body1" fontWeight={700} color="success.dark">
                           {brojPrisutnihDnevnihVozila ?? 'Učitavam...'}
                         </Typography>
                       </Box>

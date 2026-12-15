@@ -1,4 +1,20 @@
 import { useCallback, useState } from 'react'
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  MenuItem,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material'
 import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
 import { ocistiTablicu } from './tablicaHelper'
@@ -211,20 +227,35 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
     setObavestenje('Ulaz nije evidentiran. Proverite da li je neko vozilo firme izašlo bez unosa izlaza.')
   }
 
-  const boja = tipUnosa === 'ulaz' ? '#16a34a' : '#dc2626'
+  const boja = tipUnosa === 'ulaz' ? 'success' : 'error'
   const naslov = naknadniDnevniUlaz
     ? 'Naknadni unos dnevnog vozila'
     : tipUnosa === 'ulaz' ? 'Ulaz vozila' : 'Izlaz vozila'
 
   return (
-    <form onSubmit={handleSacuvaj} style={{ marginTop: 20, padding: 20, border: `2px solid ${boja}`, borderRadius: 8 }}>
-      <h3 style={{ color: boja }}>{naslov}</h3>
-      {greska && <p style={{ color: 'red' }}>{greska}</p>}
-      {obavestenje && <p style={{ color: '#92400e' }}>{obavestenje}</p>}
+    <Paper
+      component="form"
+      onSubmit={handleSacuvaj}
+      variant="outlined"
+      sx={{
+        mt: 2,
+        p: { xs: 2, sm: 3 },
+        borderWidth: 2,
+        borderColor: `${boja}.main`,
+      }}
+    >
+      <Typography component="h3" variant="h6" fontWeight={800} color={`${boja}.main`} sx={{ mb: 2 }}>
+        {naslov}
+      </Typography>
+      {greska && <Alert severity="error" sx={{ mb: 2 }}>{greska}</Alert>}
+      {obavestenje && <Alert severity="warning" sx={{ mb: 2 }}>{obavestenje}</Alert>}
 
-      <div style={{ marginBottom: 10 }}>
-        <label>Tablica *</label>
-        <div style={{ display: 'flex', gap: 5, marginTop: 4 }}>
+      <Stack spacing={2}>
+        <Box>
+          <Typography component="label" variant="body2" fontWeight={600} sx={{ display: 'block', mb: 0.75 }}>
+            Tablica *
+          </Typography>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'flex-start' }}>
           <TablicaAutocomplete
             value={tablica}
             onChange={setTablica}
@@ -232,100 +263,131 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
             required={true}
           />
           <SkenerTablice onSkenirano={(tablica) => setTablica(tablica)} />
-        </div>
-        <p style={{ fontSize: 11, color: '#666', margin: '4px 0 0 0' }}>
-          Ako vozilo nema tablicu, ukucaj NEPOZNATO
-        </p>
-      </div>
+          </Stack>
+          <Typography variant="caption" color="text.secondary">
+            Ako vozilo nema tablicu, ukucaj NEPOZNATO
+          </Typography>
+        </Box>
 
-      <div style={{ marginBottom: 10 }}>
-        <label>Firma</label>
-        <PretragaFirmi vrednost={firmaId} onPromena={setFirmaId} />
-      </div>
+        <Box>
+          <Typography component="label" variant="body2" fontWeight={600} sx={{ display: 'block', mb: 0.75 }}>
+            Firma
+          </Typography>
+          <PretragaFirmi vrednost={firmaId} onPromena={setFirmaId} />
+        </Box>
 
-      <div style={{ marginBottom: 10 }}>
-        <label>Tip vozila *</label>
-        <select value={tipVozila} onChange={(e) => setTipVozila(e.target.value)} style={{ width: '100%', padding: 8, marginTop: 4 }} required>
-          <option value="">— izaberi tip —</option>
-          <option value="kamion">Kamion</option>
-          <option value="kombi">Kombi</option>
-          <option value="putnicko">Putničko vozilo</option>
-          <option value="autobus">Autobus</option>
-        </select>
-      </div>
+        <TextField
+          select
+          fullWidth
+          required
+          label="Tip vozila"
+          value={tipVozila}
+          onChange={(e) => setTipVozila(e.target.value)}
+        >
+          <MenuItem value="">— izaberi tip —</MenuItem>
+          <MenuItem value="kamion">Kamion</MenuItem>
+          <MenuItem value="kombi">Kombi</MenuItem>
+          <MenuItem value="putnicko">Putničko vozilo</MenuItem>
+          <MenuItem value="autobus">Autobus</MenuItem>
+        </TextField>
 
       {naknadniDnevniUlaz ? (
-        <div style={{ marginBottom: 10 }}>
-          <label htmlFor="vreme-ulaska-dnevno">Datum i vreme ulaska *</label>
-          <input
-            id="vreme-ulaska-dnevno"
-            type="datetime-local"
-            value={vremeUlaska}
-            onChange={(e) => setVremeUlaska(e.target.value)}
-            required
-            style={{ display: 'block', width: '100%', boxSizing: 'border-box', padding: 8, marginTop: 4 }}
-          />
-          <p style={{ fontSize: 12, color: '#666', margin: '4px 0 0' }}>
-            Obračun dnevne naplate počinje od ovog vremena.
-          </p>
-        </div>
+        <TextField
+          fullWidth
+          required
+          type="datetime-local"
+          label="Datum i vreme ulaska"
+          value={vremeUlaska}
+          onChange={(e) => setVremeUlaska(e.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+          helperText="Obračun dnevne naplate počinje od ovog vremena."
+        />
       ) : (
-        <div style={{ marginBottom: 10 }}>
-          <label>Kategorija</label>
-          <select value={kategorija} onChange={(e) => setKategorija(e.target.value)} style={{ width: '100%', padding: 8, marginTop: 4 }}>
-            <option value="mesecni">Mesečni</option>
-            <option value="dnevni">Dnevni</option>
-            <option value="gost">Gost</option>
-            <option value="utovar_istovar">Utovar/Istovar</option>
-          </select>
-        </div>
+        <TextField
+          select
+          fullWidth
+          label="Kategorija"
+          value={kategorija}
+          onChange={(e) => setKategorija(e.target.value)}
+        >
+          <MenuItem value="mesecni">Mesečni</MenuItem>
+          <MenuItem value="dnevni">Dnevni</MenuItem>
+          <MenuItem value="gost">Gost</MenuItem>
+          <MenuItem value="utovar_istovar">Utovar/Istovar</MenuItem>
+        </TextField>
       )}
 
-      <div style={{ marginBottom: 15 }}>
-        <label>Napomena</label>
-        <input type="text" value={napomena} onChange={(e) => setNapomena(e.target.value)} placeholder="opciono" style={{ width: '100%', padding: 8, marginTop: 4 }} />
-      </div>
+        <TextField
+          fullWidth
+          label="Napomena"
+          value={napomena}
+          onChange={(e) => setNapomena(e.target.value)}
+          placeholder="Opciono"
+        />
 
-      <div style={{ display: 'flex', gap: 10 }}>
-        <button type="submit" disabled={cuvam} style={{ padding: '10px 20px', backgroundColor: boja, color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-          {cuvam ? 'Čuvam...' : `Sačuvaj ${tipUnosa}`}
-        </button>
-        <button type="button" onClick={onOtkazi} style={{ padding: '10px 20px' }}>Otkaži</button>
-      </div>
+        <Stack direction={{ xs: 'column-reverse', sm: 'row' }} spacing={1} justifyContent="flex-end">
+          <Button type="button" variant="outlined" color="inherit" onClick={onOtkazi}>
+            Otkaži
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            color={boja}
+            disabled={cuvam}
+            startIcon={cuvam ? <CircularProgress size={18} color="inherit" /> : undefined}
+          >
+            {cuvam ? 'Čuvam...' : `Sačuvaj ${tipUnosa}`}
+          </Button>
+        </Stack>
+      </Stack>
 
       {potvrdaPrekoracenja && (
-        <div
+        <Dialog
+          open
           role="alertdialog"
-          aria-modal="true"
           aria-labelledby="potvrda-prekoracenja-naslov"
-          style={{ position: 'fixed', inset: 0, zIndex: 2100, backgroundColor: 'rgba(0,0,0,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+          onClose={(_, reason) => {
+            if (reason !== 'backdropClick') handleOdbijPrekoracenje()
+          }}
+          disableEscapeKeyDown
+          fullWidth
+          maxWidth="sm"
         >
-          <div style={{ width: 'min(480px, 100%)', backgroundColor: 'white', padding: 22, borderRadius: 10, boxShadow: '0 10px 30px rgba(0,0,0,0.3)' }}>
-            <h3 id="potvrda-prekoracenja-naslov" style={{ marginTop: 0, color: '#b45309' }}>
+          <DialogTitle id="potvrda-prekoracenja-naslov" color="warning.dark" fontWeight={800}>
               Upozorenje: prekoračenje broja mesta
-            </h3>
-            <p>
+          </DialogTitle>
+          <DialogContent>
+            <DialogContentText>
               Prema evidenciji, trenutno je zauzeto <strong>{potvrdaPrekoracenja.zauzeto}</strong> od{' '}
               <strong>{potvrdaPrekoracenja.dozvoljeno}</strong> mesta za firmu. Ovaj ulaz bi povećao broj na{' '}
               <strong>{potvrdaPrekoracenja.zauzeto + 1}</strong>.
-            </p>
-            <p>Da li ipak evidentirati ulaz kao potvrđeno prekoračenje?</p>
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-              <button type="button" disabled={cuvam} onClick={handleOdbijPrekoracenje} style={{ padding: '10px 14px' }}>
-                Ne evidentiraj ulaz
-              </button>
-              <button
-                type="button"
-                disabled={cuvam}
-                onClick={() => sacuvajUnos(potvrdaPrekoracenja.unos, true)}
-                style={{ padding: '10px 14px', backgroundColor: '#b45309', color: 'white', border: 'none', borderRadius: 6 }}
-              >
-                {cuvam ? 'Čuvam...' : 'Evidentiraj prekoračenje'}
-              </button>
-            </div>
-          </div>
-        </div>
+            </DialogContentText>
+            <DialogContentText sx={{ mt: 2 }}>
+              Da li ipak evidentirati ulaz kao potvrđeno prekoračenje?
+            </DialogContentText>
+          </DialogContent>
+          <DialogActions sx={{ flexWrap: 'wrap', p: 2 }}>
+            <Button
+              type="button"
+              disabled={cuvam}
+              onClick={handleOdbijPrekoracenje}
+              color="inherit"
+            >
+              Ne evidentiraj ulaz
+            </Button>
+            <Button
+              type="button"
+              disabled={cuvam}
+              onClick={() => sacuvajUnos(potvrdaPrekoracenja.unos, true)}
+              variant="contained"
+              color="warning"
+              startIcon={cuvam ? <CircularProgress size={18} color="inherit" /> : undefined}
+            >
+              {cuvam ? 'Čuvam...' : 'Evidentiraj prekoračenje'}
+            </Button>
+          </DialogActions>
+        </Dialog>
       )}
-    </form>
+    </Paper>
   )
 }

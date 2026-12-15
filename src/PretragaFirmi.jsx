@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
+import { Add, Clear } from '@mui/icons-material'
+import { Box, Button, ButtonBase, IconButton, Paper, Stack, TextField, Typography } from '@mui/material'
 import { supabase } from './supabaseClient'
 
 export default function PretragaFirmi({ vrednost, onPromena, placeholder = 'Ukucaj naziv firme...' }) {
@@ -106,113 +108,105 @@ export default function PretragaFirmi({ vrednost, onPromena, placeholder = 'Ukuc
   }
 
   return (
-    <div ref={wrapperRef} style={{ position: 'relative' }}>
-      <div style={{ display: 'flex', gap: 5 }}>
-        <input
-          type="text"
-          value={tekst}
-          onChange={(e) => {
-            setTekst(e.target.value)
-            setPrikaziListu(true)
-            if (izabranaFirma) {
-              setIzabranaFirma(null)
-              onPromena('')
-            }
-          }}
-          onFocus={() => setPrikaziListu(true)}
-          placeholder={placeholder}
-          style={{ flex: 1, padding: 8 }}
-        />
-        {tekst && (
-          <button type="button" onClick={handleOcisti} style={{ padding: '8px 12px' }}>
-            ✕
-          </button>
-        )}
-      </div>
+    <Box ref={wrapperRef} sx={{ position: 'relative' }}>
+      <TextField
+        fullWidth
+        value={tekst}
+        onChange={(e) => {
+          setTekst(e.target.value)
+          setPrikaziListu(true)
+          if (izabranaFirma) {
+            setIzabranaFirma(null)
+            onPromena('')
+          }
+        }}
+        onFocus={() => setPrikaziListu(true)}
+        placeholder={placeholder}
+        slotProps={{
+          htmlInput: { 'aria-label': 'Firma' },
+          input: {
+            endAdornment: tekst ? (
+              <IconButton type="button" aria-label="Obriši firmu" onClick={handleOcisti} edge="end" size="small">
+                <Clear fontSize="small" />
+              </IconButton>
+            ) : null,
+          },
+        }}
+      />
 
       {prikaziListu && (
-        <div style={{
-          position: 'absolute',
-          top: '100%',
-          left: 0,
-          right: 0,
-          maxHeight: 300,
-          overflowY: 'auto',
-          backgroundColor: 'white',
-          border: '1px solid #ccc',
-          borderRadius: 4,
-          boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-          zIndex: 1000,
-          marginTop: 2,
-        }}>
+        <Paper
+          elevation={8}
+          sx={{
+            position: 'absolute',
+            top: '100%',
+            left: 0,
+            right: 0,
+            maxHeight: 300,
+            overflowY: 'auto',
+            zIndex: 1000,
+            mt: 0.5,
+          }}
+        >
           {filtrirane.length === 0 ? (
-            <div style={{ padding: 10 }}>
-              <div style={{ color: '#666', fontStyle: 'italic', marginBottom: 8 }}>
+            <Box sx={{ p: 1.5 }}>
+              <Typography color="text.secondary" fontStyle="italic" sx={{ mb: 1 }}>
                 Nema rezultata za "{tekst}"
-              </div>
+              </Typography>
               {tekst.trim() && (
-                <button
+                <Button
                   type="button"
+                  fullWidth
+                  variant="contained"
+                  color="success"
+                  startIcon={<Add />}
                   onClick={handleDodajNovu}
                   disabled={dodajemNovu}
-                  style={{
-                    width: '100%',
-                    padding: '8px 12px',
-                    backgroundColor: '#16a34a',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: 4,
-                    cursor: 'pointer',
-                    fontWeight: 'bold',
-                  }}
                 >
-                  {dodajemNovu ? 'Dodajem...' : `➕ Dodaj firmu "${tekst.trim()}"`}
-                </button>
+                  {dodajemNovu ? 'Dodajem...' : `Dodaj firmu "${tekst.trim()}"`}
+                </Button>
               )}
-            </div>
+            </Box>
           ) : (
             <>
               {filtrirane.map(f => (
-                <div
+                <ButtonBase
+                  component="button"
+                  type="button"
                   key={f.id}
                   onClick={() => handleIzbor(f)}
-                  style={{
-                    padding: 10,
-                    cursor: 'pointer',
-                    backgroundColor: izabranaFirma?.id === f.id ? '#e3f2fd' : 'white',
-                    borderBottom: '1px solid #eee',
+                  sx={{
+                    display: 'block',
+                    width: '100%',
+                    p: 1.5,
+                    borderBottom: 1,
+                    borderColor: 'divider',
+                    textAlign: 'left',
+                    bgcolor: izabranaFirma?.id === f.id ? 'action.selected' : 'background.paper',
+                    '&:hover': { bgcolor: 'action.hover' },
                   }}
-                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f5f5f5'}
-                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = izabranaFirma?.id === f.id ? '#e3f2fd' : 'white'}
                 >
                   {f.naziv}
-                </div>
+                </ButtonBase>
               ))}
               {tekst.trim() && !filtrirane.some(f => f.naziv.toLowerCase() === tekst.toLowerCase()) && (
-                <div style={{ padding: 8, borderTop: '1px solid #eee' }}>
-                  <button
+                <Stack sx={{ p: 1, borderTop: 1, borderColor: 'divider' }}>
+                  <Button
                     type="button"
+                    variant="contained"
+                    color="success"
+                    startIcon={<Add />}
                     onClick={handleDodajNovu}
                     disabled={dodajemNovu}
-                    style={{
-                      width: '100%',
-                      padding: '8px 12px',
-                      backgroundColor: '#16a34a',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: 4,
-                      cursor: 'pointer',
-                      fontWeight: 'bold',
-                    }}
                   >
-                    {dodajemNovu ? 'Dodajem...' : `➕ Dodaj novu firmu "${tekst.trim()}"`}
-                  </button>
-                </div>
+                    {dodajemNovu ? 'Dodajem...' : `Dodaj novu firmu "${tekst.trim()}"`}
+                  </Button>
+                </Stack>
               )}
             </>
           )}
-        </div>
+        </Paper>
       )}
-    </div>
+    </Box>
   )
 }

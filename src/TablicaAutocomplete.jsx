@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Alert, Box, Button, ButtonBase, Paper, TextField, Typography } from '@mui/material'
 import { supabase } from './supabaseClient'
 import { kljucZaPoredjenjeTablice, ocistiTablicu } from './tablicaHelper'
 
@@ -63,10 +64,11 @@ export default function TablicaAutocomplete({ value, onChange, placeholder, requ
   }
 
   return (
-    <div ref={wrapperRef} style={{ position: 'relative', flex: 1, minWidth: 180 }}>
-      <input
-        ref={inputRef}
+    <Box ref={wrapperRef} sx={{ position: 'relative', flex: 1, minWidth: 180 }}>
+      <TextField
+        inputRef={inputRef}
         type="text"
+        fullWidth
         value={value}
         onChange={(e) => {
           onChange(e.target.value)
@@ -76,77 +78,81 @@ export default function TablicaAutocomplete({ value, onChange, placeholder, requ
         onFocus={() => setOtvorena(true)}
         placeholder={placeholder}
         required={required}
+        error={zahtevaPotvrdu}
         aria-invalid={zahtevaPotvrdu}
         autoComplete="off"
-        style={{
-          width: '100%',
-          boxSizing: 'border-box',
-          padding: '10px 12px',
-          fontSize: 18,
-          textTransform: 'uppercase',
+        slotProps={{
+          htmlInput: {
+            'aria-label': 'Tablica',
+            style: { textTransform: 'uppercase' },
+          },
         }}
       />
       {otvorena && tekst && predlozi.length > 0 && (
-        <div
-          style={{
+        <Paper
+          elevation={8}
+          sx={{
             position: 'absolute',
             top: '100%',
             left: 0,
             right: 0,
             zIndex: 1100,
-            maxHeight: 240,
+            maxHeight: 300,
             overflowY: 'auto',
-            backgroundColor: 'white',
-            border: '2px solid #2563eb',
-            borderRadius: 6,
-            boxShadow: '0 6px 18px rgba(0,0,0,0.18)',
+            border: 1,
+            borderColor: 'primary.main',
           }}
         >
           {zahtevaPotvrdu && (
-            <div role="status" style={{ padding: 10, backgroundColor: '#fffbeb', borderBottom: '1px solid #e5e7eb' }}>
-              <strong>Da li je ovo isto vozilo?</strong>
-              <p style={{ margin: '4px 0 8px', fontSize: 13 }}>
+            <Alert severity="warning" role="status" square>
+              <Typography variant="subtitle2" fontWeight={700}>
+                Da li je ovo isto vozilo?
+              </Typography>
+              <Typography variant="body2">
                 Izaberite postojeću tablicu ako se razlikuje samo po slovima Č, Ć, C, Ž, Z, Đ ili D.
-              </p>
-            </div>
+              </Typography>
+            </Alert>
           )}
           {(zahtevaPotvrdu ? varijante : predlozi).map((tablica) => (
-            <button
+            <ButtonBase
+              component="button"
               type="button"
               key={tablica}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => izaberi(tablica)}
-              style={{
+              sx={{
                 display: 'block',
                 width: '100%',
-                padding: '10px 12px',
-                border: 'none',
-                borderBottom: '1px solid #e5e7eb',
-                backgroundColor: 'white',
+                p: 1.5,
+                borderBottom: 1,
+                borderColor: 'divider',
                 textAlign: 'left',
-                fontSize: 18,
-                fontWeight: 'bold',
-                cursor: 'pointer',
+                typography: 'subtitle1',
+                fontWeight: 700,
               }}
             >
               {tablica}
-            </button>
+            </ButtonBase>
           ))}
           {zahtevaPotvrdu && (
-            <button
-              type="button"
+            <Box sx={{ p: 1 }}>
+              <Button
+                type="button"
+                size="small"
+                variant="outlined"
+                fullWidth
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 setPotvrdjenRazlicitUnos(unetaTablica)
                 setOtvorena(false)
               }}
-              style={{ margin: 8, padding: '8px 10px', cursor: 'pointer' }}
-            >
-              Nije isto vozilo — zadrži unos
-            </button>
+              >
+                Nije isto vozilo — zadrži unos
+              </Button>
+            </Box>
           )}
-        </div>
+        </Paper>
       )}
-    </div>
+    </Box>
   )
 }
