@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { odrediAktivnuSmenu } from './smenaHelper.js'
+import { daLiMozeDaSeKreiraNovaSmena, odrediAktivnuSmenu } from './smenaHelper.js'
+
+test('nova smena se ne kreira dok postoji aktivna smena', () => {
+  assert.equal(daLiMozeDaSeKreiraNovaSmena([]), true)
+  assert.equal(daLiMozeDaSeKreiraNovaSmena([{ id: 'dnevna', status: 'u_toku' }]), false)
+  assert.equal(daLiMozeDaSeKreiraNovaSmena(null), true)
+})
 
 test('dnevna smena se preuzima od 06:00, a noćna od 18:00', () => {
   const preDnevne = new Date('2026-12-08T04:59:00.000Z')

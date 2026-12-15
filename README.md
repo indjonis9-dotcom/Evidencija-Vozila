@@ -20,6 +20,10 @@ zahteva migraciju
 Supabase `pg_cron` i proverava otvorene smene svakog minuta. Nova smena se ne
 otvara automatski; portir je preuzima u aplikaciji.
 
+Migracija `supabase/migrations/20261215110000_one_active_shift_per_guard.sql`
+sprečava da jedan portir istovremeno ima više smena u statusu `u_toku`. Ako dnevna
+smena još nije završena u 18:00, aplikacija nastavlja dnevnu smenu i ne kreira noćnu.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

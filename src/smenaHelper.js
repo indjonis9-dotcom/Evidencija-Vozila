@@ -57,11 +57,31 @@ export async function nadjiAktivnuSmenu(portirId) {
   return data?.[0] || null
 }
 
+export function daLiMozeDaSeKreiraNovaSmena(aktivneSmene) {
+  return !aktivneSmene?.[0]
+}
+
 // Nađi ili kreiraj smenu, ponovo otvarajući završenu smenu u tekućem terminu
 export async function nadjiIliKreirajSmenu(portirId) {
   const aktivna = odrediAktivnuSmenu()
   if (!aktivna) {
     throw new Error('Trenutno nije vreme ni za jednu smenu.')
+  }
+
+  // Jedan portir ne može istovremeno imati više aktivnih smena.
+  // Ako postojeći u_toku zapis pripada drugoj smeni po tipu ili terminu,
+  // korisnika prebacujemo na taj zapis umesto da kreiramo novu smenu.
+  const { data: aktivneSmene, error: errAktivne } = await supabase
+    .from('smene')
+    .select('id, vreme_pocetka, status, tip_smene, datum')
+    .eq('portir_id', portirId)
+    .eq('status', 'u_toku')
+    .order('vreme_pocetka', { ascending: false })
+    .limit(1)
+
+  if (errAktivne) throw errAktivne
+  if (!daLiMozeDaSeKreiraNovaSmena(aktivneSmene)) {
+    return aktivneSmene[0]
   }
 
   // Proveri da li ta smena već postoji za tog portira i taj datum
