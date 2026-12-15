@@ -5,29 +5,16 @@ export default function Auth() {
   const [loading, setLoading] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [isSignUp, setIsSignUp] = useState(false) // Za prebacivanje između prijave i registracije
 
   const handleAuth = async (e) => {
     e.preventDefault()
     setLoading(true)
 
-    let error
-    if (isSignUp) {
-      // Registracija novog korisnika
-      const { error: signUpError } = await supabase.auth.signUp({
-        email,
-        password,
-      })
-      error = signUpError
-      if (!error) alert('Proveri email za potvrdu registracije!')
-    } else {
-      // Prijava postojećeg korisnika
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
-      error = signInError
-    }
+    const cistEmail = email.trim().toLowerCase()
+    const { error } = await supabase.auth.signInWithPassword({
+      email: cistEmail,
+      password,
+    })
 
     if (error) {
       alert(error.message)
@@ -37,7 +24,7 @@ export default function Auth() {
 
   return (
     <div style={{ padding: 20, maxWidth: 400, margin: 'auto' }}>
-      <h2>{isSignUp ? 'Registracija' : 'Prijava'}</h2>
+      <h2>Prijava</h2>
       <form onSubmit={handleAuth}>
         <div style={{ marginBottom: 10 }}>
           <input
@@ -47,6 +34,7 @@ export default function Auth() {
             onChange={(e) => setEmail(e.target.value)}
             required
             style={{ width: '100%', padding: 8 }}
+            autoComplete="email"
           />
         </div>
         <div style={{ marginBottom: 10 }}>
@@ -57,22 +45,13 @@ export default function Auth() {
             onChange={(e) => setPassword(e.target.value)}
             required
             style={{ width: '100%', padding: 8 }}
+            autoComplete="current-password"
           />
         </div>
         <button type="submit" disabled={loading} style={{ width: '100%', padding: 10 }}>
-          {loading ? 'Učitavam...' : (isSignUp ? 'Registruj se' : 'Prijavi se')}
+          {loading ? 'Učitavam...' : 'Prijavi se'}
         </button>
       </form>
-      <p style={{ marginTop: 10, textAlign: 'center' }}>
-        {isSignUp ? 'Već imaš nalog?' : 'Nemaš nalog?'}{' '}
-        <button
-          type="button"
-          onClick={() => setIsSignUp(!isSignUp)}
-          style={{ background: 'none', border: 'none', color: 'blue', cursor: 'pointer' }}
-        >
-          {isSignUp ? 'Prijavi se' : 'Registruj se'}
-        </button>
-      </p>
     </div>
   )
 }
