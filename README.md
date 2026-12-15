@@ -17,6 +17,7 @@ Evidencija naplate dnevnih vozila zahteva migraciju
 Pre korišćenja ekrana naplate, primeniti je u Supabase SQL Editor-u. Naplate
 ostaju zabeležene nezavisno od dnevnog statusa vozila; kada je naplata povezana
 sa dnevnim vozilom, njen iznos se automatski dodaje ukupno plaćenom iznosu.
+Naplate se prikazuju i u dnevnom i mesečnom administratorskom izveštaju.
 
 Dnevna smena se može preuzeti od 06:00 (zvanično 07:00–19:00), a noćna od
 18:00 (zvanično 19:00–07:00).

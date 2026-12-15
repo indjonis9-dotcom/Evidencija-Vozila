@@ -32,6 +32,9 @@ import PretragaFirmi from './PretragaFirmi'
 import EmailForma from './EmailForma'
 import { ocistiTablicu } from './tablicaHelper'
 import { izracunajMaksimumPoDanuISmeni } from './popisHelper'
+import { sumirajNaplate } from './naplateHelper'
+
+const formatDinara = (iznos) => `${new Intl.NumberFormat('sr-RS').format(iznos)} din`
 
 export default function AdminIzvestaji() {
   const [tab, setTab] = useState('dnevni')
@@ -67,8 +70,12 @@ export default function AdminIzvestaji() {
 
 // ============ DNEVNI ============
 function DnevniIzvestaj() {
-  const [datum, setDatum] = useState(() => new Date().toISOString().slice(0, 10))
+  const [datum, setDatum] = useState(() => {
+    const sada = new Date()
+    return `${sada.getFullYear()}-${String(sada.getMonth() + 1).padStart(2, '0')}-${String(sada.getDate()).padStart(2, '0')}`
+  })
   const [unosi, setUnosi] = useState([])
+  const [naplate, setNaplate] = useState([])
   const [statistikaFirmi, setStatistikaFirmi] = useState([])
   const [greska, setGreska] = useState(null)
   const [ucitavam, setUcitavam] = useState(false)
@@ -88,11 +95,15 @@ function DnevniIzvestaj() {
     setGreska(null)
     setUcitavam(true)
     setUnosi([])
+    setNaplate([])
     setStatistikaFirmi([])
 
     try {
-      const pocetak = `${datum}T00:00:00`
-      const kraj = new Date(new Date(datum).getTime() + 24 * 60 * 60 * 1000).toISOString()
+      const pocetakDana = new Date(`${datum}T00:00:00`)
+      const pocetakSutra = new Date(pocetakDana)
+      pocetakSutra.setDate(pocetakSutra.getDate() + 1)
+      const pocetak = pocetakDana.toISOString()
+      const kraj = pocetakSutra.toISOString()
 
       // 1. Učitaj sve firme zbog kvote mesta (broj_mesta)
       const { data: firmeData, error: errFirme } = await supabase
@@ -115,6 +126,19 @@ function DnevniIzvestaj() {
       if (error) throw error
       const ucitaniUnosi = data || []
       setUnosi(ucitaniUnosi)
+
+      let upitNaplate = supabase
+        .from('naplate_dnevnih_vozila')
+        .select('id, firma_id, firma_naziv, tablica, iznos, nacin_placanja, broj_fiskalnog_racuna, vreme_naplate')
+        .gte('vreme_naplate', pocetak)
+        .lt('vreme_naplate', kraj)
+        .order('vreme_naplate', { ascending: true })
+      if (filterFirma) upitNaplate = upitNaplate.eq('firma_id', filterFirma)
+
+      const { data: naplateData, error: errNaplate } = await upitNaplate
+      if (errNaplate) throw errNaplate
+      const ucitaneNaplate = naplateData || []
+      setNaplate(ucitaneNaplate)
 
       // 3. Izračunaj pregled po firmama i prekoračenja tog dana (na osnovu popisa)
       const mapa = {}
@@ -262,6 +286,10 @@ function DnevniIzvestaj() {
   const tekstPrekoracenja = prekoracenjaDanas.length > 0
     ? prekoracenjaDanas.map(f => `⚠️ ${f.naziv}: ${f.mesecni} vozila (dozvoljeno ${f.dozvoljeno}) -> PREKORAČENJE +${f.prekoracenje}`).join('\n')
     : '✅ Nema prekoračenja za ovaj dan.'
+  const zbirNaplate = sumirajNaplate(naplate)
+  const tekstNaplate = naplate.map((naplata, i) =>
+    `${i + 1}. ${new Date(naplata.vreme_naplate).toLocaleTimeString('sr-RS')} | ${naplata.firma_naziv} | ${naplata.tablica} | ${formatDinara(naplata.iznos)} | ${naplata.nacin_placanja === 'kartica' ? 'Kartica' : 'Keš'} | račun ${naplata.broj_fiskalnog_racuna}`
+  ).join('\n') || '(nema naplata)'
 
   return (
     <Box>
@@ -301,7 +329,7 @@ function DnevniIzvestaj() {
           <Typography color="text.secondary">Učitavam dnevni izveštaj...</Typography>
         </Stack>
       )}
-      {unosi.length > 0 && (
+      {(unosi.length > 0 || naplate.length > 0) && (
         <>
           {statistikaFirmi.length > 0 && (
             <Box sx={{ mb: 3 }}>
@@ -341,43 +369,87 @@ function DnevniIzvestaj() {
             </Box>
           )}
 
-          <Typography sx={{ mb: 1.5 }}><strong>Ukupno unosa:</strong> {unosi.length}</Typography>
-          <TableContainer component={Paper} variant="outlined">
-            <Table size="small" aria-label="Dnevni unosi">
-              <TableHead>
-                <TableRow sx={{ bgcolor: 'action.hover' }}>
-                  <TableCell>Vreme</TableCell>
-                  <TableCell>Tip</TableCell>
-                  <TableCell>Tablica</TableCell>
-                  <TableCell>Tip vozila</TableCell>
-                  <TableCell>Firma</TableCell>
-                  <TableCell>Napomena</TableCell>
-                  <TableCell>Portir</TableCell>
-                  <TableCell className="no-print" align="right">Akcije</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-              {unosi.map((u) => (
-                <TableRow key={u.id} hover>
-                  <TableCell>{new Date(u.vreme).toLocaleTimeString('sr-RS')}</TableCell>
-                  <TableCell>{u.tip_unosa}</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>{u.tablica}</TableCell>
-                  <TableCell>{u.tip_vozila}</TableCell>
-                  <TableCell>{u.firme?.naziv || '-'}</TableCell>
-                  <TableCell sx={{ color: u.napomena?.includes('PREKORAČENJE POTVRĐENO') ? 'warning.dark' : undefined }}>
-                    {u.napomena || '-'}
-                  </TableCell>
-                  <TableCell>{u.korisnici?.ime || '-'}</TableCell>
-                  <TableCell className="no-print" align="right">
-                    <Button type="button" size="small" variant="outlined" onClick={() => handleIzmeni(u)}>
-                      Izmeni
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          {naplate.length > 0 && (
+            <Box sx={{ mb: 3 }}>
+              <Typography component="h3" variant="subtitle1" fontWeight={800} sx={{ mb: 1 }}>
+                Naplate dnevnih vozila
+              </Typography>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap flexWrap="wrap" sx={{ mb: 1.5 }}>
+                <Chip label={`Broj naplata: ${zbirNaplate.broj}`} />
+                <Chip label={`Keš: ${formatDinara(zbirNaplate.kes.iznos)}`} color="success" />
+                <Chip label={`Kartica: ${formatDinara(zbirNaplate.kartica.iznos)}`} color="primary" />
+                <Chip label={`Ukupno: ${formatDinara(zbirNaplate.iznos)}`} color="secondary" />
+              </Stack>
+              <TableContainer component={Paper} variant="outlined">
+                <Table size="small" aria-label="Dnevne naplate vozila">
+                  <TableHead>
+                    <TableRow sx={{ bgcolor: 'action.hover' }}>
+                      <TableCell>Vreme</TableCell>
+                      <TableCell>Firma</TableCell>
+                      <TableCell>Tablica</TableCell>
+                      <TableCell align="right">Iznos</TableCell>
+                      <TableCell>Način plaćanja</TableCell>
+                      <TableCell>Fiskalni račun</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {naplate.map((naplata) => (
+                      <TableRow key={naplata.id} hover>
+                        <TableCell>{new Date(naplata.vreme_naplate).toLocaleTimeString('sr-RS')}</TableCell>
+                        <TableCell>{naplata.firma_naziv}</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>{naplata.tablica}</TableCell>
+                        <TableCell align="right">{formatDinara(naplata.iznos)}</TableCell>
+                        <TableCell>{naplata.nacin_placanja === 'kartica' ? 'Kartica' : 'Keš'}</TableCell>
+                        <TableCell>{naplata.broj_fiskalnog_racuna}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Box>
+          )}
+
+          {unosi.length > 0 && (
+            <>
+              <Typography sx={{ mb: 1.5 }}><strong>Ukupno unosa:</strong> {unosi.length}</Typography>
+              <TableContainer component={Paper} variant="outlined">
+                <Table size="small" aria-label="Dnevni unosi">
+                  <TableHead>
+                    <TableRow sx={{ bgcolor: 'action.hover' }}>
+                      <TableCell>Vreme</TableCell>
+                      <TableCell>Tip</TableCell>
+                      <TableCell>Tablica</TableCell>
+                      <TableCell>Tip vozila</TableCell>
+                      <TableCell>Firma</TableCell>
+                      <TableCell>Napomena</TableCell>
+                      <TableCell>Portir</TableCell>
+                      <TableCell className="no-print" align="right">Akcije</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {unosi.map((u) => (
+                      <TableRow key={u.id} hover>
+                        <TableCell>{new Date(u.vreme).toLocaleTimeString('sr-RS')}</TableCell>
+                        <TableCell>{u.tip_unosa}</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>{u.tablica}</TableCell>
+                        <TableCell>{u.tip_vozila}</TableCell>
+                        <TableCell>{u.firme?.naziv || '-'}</TableCell>
+                        <TableCell sx={{ color: u.napomena?.includes('PREKORAČENJE POTVRĐENO') ? 'warning.dark' : undefined }}>
+                          {u.napomena || '-'}
+                        </TableCell>
+                        <TableCell>{u.korisnici?.ime || '-'}</TableCell>
+                        <TableCell className="no-print" align="right">
+                          <Button type="button" size="small" variant="outlined" onClick={() => handleIzmeni(u)}>
+                            Izmeni
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </>
+          )}
 
           <Button className="no-print" variant="contained" onClick={handleStampa} sx={{ mt: 2 }}>
             Štampaj
@@ -388,7 +460,7 @@ function DnevniIzvestaj() {
             datum={datum}
             portir="Admin izveštaj"
             brojVozila={popisLista.length}
-            sadrzaj={`Popis:\n${tekstPopis || '(nema popisanih vozila)'}\n\nPo firmama:\n${tekstPoFirmama || '(nema podataka)'}\n\nPrekoračenja:\n${tekstPrekoracenja}`}
+            sadrzaj={`Popis:\n${tekstPopis || '(nema popisanih vozila)'}\n\nPo firmama:\n${tekstPoFirmama || '(nema podataka)'}\n\nPrekoračenja:\n${tekstPrekoracenja}\n\nNaplata dnevnih vozila:\nBroj naplata: ${zbirNaplate.broj} | Keš: ${formatDinara(zbirNaplate.kes.iznos)} | Kartica: ${formatDinara(zbirNaplate.kartica.iznos)} | Ukupno: ${formatDinara(zbirNaplate.iznos)}\n${tekstNaplate}`}
             brojUlaza={ulaziLista.length}
             ulazi={tekstUlazi}
             brojIzlaza={izlaziLista.length}
@@ -823,15 +895,26 @@ function MesecniIzvestaj() {
       const pocetak = new Date(godina, m - 1, 1).toISOString()
       const kraj = new Date(godina, m, 1).toISOString()
 
-      const { data, error } = await supabase
-        .from('evidencija')
-        .select('firma_id, tip_unosa, tip_vozila, tablica, kategorija, vreme, smena_id, firme(naziv, broj_mesta, kategorija)')
-        .gte('vreme', pocetak)
-        .lt('vreme', kraj)
-      if (error) throw error
+      const [
+        { data: evidencijaData, error: errEvidencija },
+        { data: naplateData, error: errNaplate },
+      ] = await Promise.all([
+        supabase
+          .from('evidencija')
+          .select('firma_id, tip_unosa, tip_vozila, tablica, kategorija, vreme, smena_id, firme(naziv, broj_mesta, kategorija)')
+          .gte('vreme', pocetak)
+          .lt('vreme', kraj),
+        supabase
+          .from('naplate_dnevnih_vozila')
+          .select('firma_id, firma_naziv, tablica, iznos, nacin_placanja, broj_fiskalnog_racuna, vreme_naplate')
+          .gte('vreme_naplate', pocetak)
+          .lt('vreme_naplate', kraj),
+      ])
+      if (errEvidencija) throw errEvidencija
+      if (errNaplate) throw errNaplate
 
       const grupe = new Map()
-      for (const zapis of data || []) {
+      for (const zapis of evidencijaData || []) {
         const firmaId = zapis.firma_id || 'bez-firme'
         if (!grupe.has(firmaId)) {
           grupe.set(firmaId, {
@@ -899,13 +982,26 @@ function MesecniIzvestaj() {
         }
       }).sort((a, b) => a.naziv.localeCompare(b.naziv, 'sr'))
 
-      const ukupno = (data || []).length
-      const popis = (data || []).filter(e => e.tip_unosa === 'popis').length
-      const ulaz = (data || []).filter(e => e.tip_unosa === 'ulaz').length
-      const izlaz = (data || []).filter(e => e.tip_unosa === 'izlaz').length
-      const jedinstveneTablice = new Set((data || []).filter(e => e.tablica).map(e => e.tablica)).size
+      const sviUnosi = evidencijaData || []
+      const ukupno = sviUnosi.length
+      const popis = sviUnosi.filter(e => e.tip_unosa === 'popis').length
+      const ulaz = sviUnosi.filter(e => e.tip_unosa === 'ulaz').length
+      const izlaz = sviUnosi.filter(e => e.tip_unosa === 'izlaz').length
+      const jedinstveneTablice = new Set(sviUnosi.filter(e => e.tablica).map(e => e.tablica)).size
+      const naplateGrupe = new Map()
+      for (const naplata of naplateData || []) {
+        const firmaId = naplata.firma_id || naplata.firma_naziv
+        if (!naplateGrupe.has(firmaId)) {
+          naplateGrupe.set(firmaId, { id: firmaId, naziv: naplata.firma_naziv, naplate: [] })
+        }
+        naplateGrupe.get(firmaId).naplate.push(naplata)
+      }
+      const naplatePoFirmama = [...naplateGrupe.values()]
+        .map(firma => ({ ...firma, ...sumirajNaplate(firma.naplate) }))
+        .sort((a, b) => a.naziv.localeCompare(b.naziv, 'sr'))
+      const zbirNaplate = sumirajNaplate(naplateData || [])
 
-      setPodaci({ ukupno, popis, ulaz, izlaz, jedinstveneTablice, firme })
+      setPodaci({ ukupno, popis, ulaz, izlaz, jedinstveneTablice, firme, zbirNaplate, naplatePoFirmama })
     } catch (e) {
       setGreska(e.message)
     }
@@ -927,8 +1023,11 @@ function MesecniIzvestaj() {
       const poKategoriji = Object.entries(firma.poKategoriji).map(([kategorija, broj]) => `${kategorija}: ${broj}`).join(', ') || '-'
       return `${firma.naziv} | kategorija firme: ${firma.kategorijaFirme || '-'} | dozvoljeno mesta: ${firma.brojMesta ?? '-'}\nPopis: ${firma.popis} | Ulaz: ${firma.ulaz} | Izlaz: ${firma.izlaz}\nPo tipu vozila: ${poTipu}\nPo kategoriji: ${poKategoriji}\nVozila:\n${listaVozila}\nPrekoračenja po danima:\n${prekrseniDani}`
     }).join('\n\n')
+    const detaljiNaplate = podaci.naplatePoFirmama.map(firma =>
+      `${firma.naziv}: ${firma.broj} naplata | keš ${formatDinara(firma.kes.iznos)} | kartica ${formatDinara(firma.kartica.iznos)} | ukupno ${formatDinara(firma.iznos)}`
+    ).join('\n') || '(nema naplata u izabranom mesecu)'
 
-    return `Mesečni izveštaj: ${mesec}\nUkupno unosa: ${podaci.ukupno}\nJedinstvenih tablica u svim unosima: ${podaci.jedinstveneTablice}\nPopis: ${podaci.popis} | Ulaz: ${podaci.ulaz} | Izlaz: ${podaci.izlaz}\n\nPREGLED PO FIRMAMA\n\n${detaljiFirmi || '(nema podataka za izabrani mesec)'}`
+    return `Mesečni izveštaj: ${mesec}\nUkupno unosa: ${podaci.ukupno}\nJedinstvenih tablica u svim unosima: ${podaci.jedinstveneTablice}\nPopis: ${podaci.popis} | Ulaz: ${podaci.ulaz} | Izlaz: ${podaci.izlaz}\n\nNAPLATE DNEVNIH VOZILA\nBroj naplata: ${podaci.zbirNaplate.broj} | Keš: ${formatDinara(podaci.zbirNaplate.kes.iznos)} | Kartica: ${formatDinara(podaci.zbirNaplate.kartica.iznos)} | Ukupno: ${formatDinara(podaci.zbirNaplate.iznos)}\n${detaljiNaplate}\n\nPREGLED PO FIRMAMA\n\n${detaljiFirmi || '(nema podataka za izabrani mesec)'}`
   }
 
   return (
@@ -970,8 +1069,48 @@ function MesecniIzvestaj() {
               <Chip label={`Popis: ${podaci.popis}`} color="primary" />
               <Chip label={`Ulaz: ${podaci.ulaz}`} color="success" />
               <Chip label={`Izlaz: ${podaci.izlaz}`} color="error" />
+              <Chip label={`Naplata: ${podaci.zbirNaplate.broj} unosa · ${formatDinara(podaci.zbirNaplate.iznos)}`} color="secondary" />
             </Stack>
           </Paper>
+
+          <Typography component="h3" variant="h6" fontWeight={800} sx={{ mb: 1.5 }}>
+            Naplate po firmama
+          </Typography>
+          {podaci.naplatePoFirmama.length === 0 ? (
+            <Alert severity="info" sx={{ mb: 2 }}>Nema naplata za izabrani mesec.</Alert>
+          ) : (
+            <TableContainer component={Paper} variant="outlined" sx={{ mb: 3 }}>
+              <Table size="small" aria-label="Mesečne naplate po firmama">
+                <TableHead>
+                  <TableRow sx={{ bgcolor: 'action.hover' }}>
+                    <TableCell>Firma</TableCell>
+                    <TableCell align="right">Broj naplata</TableCell>
+                    <TableCell align="right">Keš</TableCell>
+                    <TableCell align="right">Kartica</TableCell>
+                    <TableCell align="right">Ukupno</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {podaci.naplatePoFirmama.map((firma) => (
+                    <TableRow key={firma.id} hover>
+                      <TableCell sx={{ fontWeight: 700 }}>{firma.naziv}</TableCell>
+                      <TableCell align="right">{firma.broj}</TableCell>
+                      <TableCell align="right">{formatDinara(firma.kes.iznos)}</TableCell>
+                      <TableCell align="right">{formatDinara(firma.kartica.iznos)}</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>{formatDinara(firma.iznos)}</TableCell>
+                    </TableRow>
+                  ))}
+                  <TableRow sx={{ bgcolor: 'action.hover' }}>
+                    <TableCell sx={{ fontWeight: 800 }}>Ukupno</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 800 }}>{podaci.zbirNaplate.broj}</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 800 }}>{formatDinara(podaci.zbirNaplate.kes.iznos)}</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 800 }}>{formatDinara(podaci.zbirNaplate.kartica.iznos)}</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 800 }}>{formatDinara(podaci.zbirNaplate.iznos)}</TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
 
           <Typography component="h3" variant="h6" fontWeight={800} sx={{ mb: 1.5 }}>
             Pregled po firmama ({podaci.firme.length})
