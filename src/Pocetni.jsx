@@ -1,4 +1,31 @@
 import { useState, useEffect } from 'react'
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardActionArea,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Container,
+  Divider,
+  Stack,
+  Typography,
+} from '@mui/material'
+import {
+  Add,
+  Assessment,
+  Assignment,
+  Description,
+  Home,
+  LocalShipping,
+  Logout,
+  PlayArrow,
+  Settings,
+  SwapHoriz,
+  Stop,
+} from '@mui/icons-material'
 import { supabase } from './supabaseClient'
 import FormaVozila from './FormaVozila'
 import FormaFirma from './FormaFirma'
@@ -256,7 +283,16 @@ export default function Pocetni({ session, onOdjava }) {
     setSmena(null)
   }
 
-  if (!korisnik && !greska) return <p style={{ padding: 20 }}>Učitavam korisnika...</p>
+  if (!korisnik && !greska) {
+    return (
+      <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+        <Stack alignItems="center" spacing={2}>
+          <CircularProgress />
+          <Typography color="text.secondary">Učitavam korisnika...</Typography>
+        </Stack>
+      </Box>
+    )
+  }
 
   if (prikaziIzvestaj && smena) {
     return <Izvestaj smena={smena} popis={popis} ulaziIzlazi={ulaziIzlazi} korisnik={korisnik} onZatvori={handleZatvoriIzvestaj} />
@@ -311,54 +347,117 @@ export default function Pocetni({ session, onOdjava }) {
   }
 
   return (
-    <div style={{ padding: 20, maxWidth: 600, margin: 'auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 20 }}>
-        <div>
-          <strong>{korisnik?.ime || session.user.email}</strong>
-          {korisnik?.uloga && <span style={{ color: '#666' }}> ({korisnik.uloga})</span>}
-        </div>
-        <button onClick={onOdjava} style={{ padding: '6px 12px' }}>Odjavi se</button>
-      </div>
+    <Container maxWidth="sm" sx={{ minHeight: '100vh', py: { xs: 2, sm: 3 } }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, mb: 2 }}>
+        <Box>
+          <Typography component="div" fontWeight={800}>
+            {korisnik?.ime || session.user.email}
+          </Typography>
+          {korisnik?.uloga && (
+            <Chip label={korisnik.uloga} size="small" variant="outlined" sx={{ mt: 0.5 }} />
+          )}
+        </Box>
+        <Button
+          variant="outlined"
+          color="inherit"
+          size="small"
+          startIcon={<Logout />}
+          onClick={onOdjava}
+        >
+          Odjavi se
+        </Button>
+      </Box>
 
-      <hr />
-      {greska && <p style={{ color: 'red' }}>{greska}</p>}
+      <Divider sx={{ mb: 3 }} />
+      <Box sx={{ display: 'flex', justifyContent: 'center', mb: 3 }}>
+        <Box
+          aria-label="NES"
+          sx={{
+            width: 192,
+            height: 88,
+            borderRadius: '50%',
+            bgcolor: '#dc2626',
+            color: '#ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 40,
+            fontWeight: 900,
+            letterSpacing: '0.08em',
+            boxShadow: '0 6px 16px rgba(220, 38, 38, 0.24)',
+          }}
+        >
+          NES
+        </Box>
+      </Box>
+      {greska && <Alert severity="error" sx={{ mb: 2 }}>{greska}</Alert>}
 
       {!smena && (
-        <div style={{ marginTop: 30 }}>
-          <h2>Izaberi mod rada</h2>
-          <button
+        <Box>
+          <Typography component="h1" variant="h5" fontWeight={800} sx={{ mb: 2 }}>
+            Izaberi mod rada
+          </Typography>
+          <Button
+            fullWidth
+            size="large"
+            variant="contained"
+            color={aktivnaSmena ? 'success' : 'primary'}
+            startIcon={ucitavam ? <CircularProgress size={20} color="inherit" /> : <PlayArrow />}
             onClick={handlePreuzmiSmenu}
             disabled={ucitavam}
-            style={{ display: 'block', width: '100%', padding: 20, marginBottom: 15, fontSize: 18, backgroundColor: aktivnaSmena ? '#16a34a' : '#2563eb', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer' }}
+            sx={{ py: 2, mb: 3, justifyContent: 'flex-start' }}
           >
             {ucitavam
               ? (aktivnaSmena ? 'Nastavljam smenu...' : 'Kreiram smenu...')
               : aktivnaSmena
-                ? '▶️ Nastavi smenu'
-                : '🔵 Preuzmi smenu (Popis + Evidencija)'}
-          </button>
+                ? 'Nastavi smenu'
+                : 'Preuzmi smenu (Popis + Evidencija)'}
+          </Button>
 
-          <hr style={{ margin: '30px 0' }} />
-          <h3>Baza podataka</h3>
-          <p style={{ fontSize: 14, color: '#666' }}>Dodaj novu firmu ili vozilo u bazu (opciono):</p>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button onClick={() => setPrikaziFormuFirme(!prikaziFormuFirme)} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-              ➕ Dodaj firmu
-            </button>
-            <button onClick={() => setPrikaziFormuVozila(!prikaziFormuVozila)} style={{ padding: '10px 20px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-              ➕ Dodaj vozilo
-            </button>
+          <Divider sx={{ my: 3 }} />
+          <Typography component="h2" variant="h6" fontWeight={800}>
+            Baza podataka
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Dodaj novu firmu ili vozilo u bazu (opciono):
+          </Typography>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
+            <Button
+              variant="contained"
+              startIcon={<Add />}
+              onClick={() => setPrikaziFormuFirme(!prikaziFormuFirme)}
+            >
+              Dodaj firmu
+            </Button>
+            <Button
+              variant="contained"
+              color="success"
+              startIcon={<Add />}
+              onClick={() => setPrikaziFormuVozila(!prikaziFormuVozila)}
+            >
+              Dodaj vozilo
+            </Button>
             {jeAdmin && (
-              <button onClick={() => setPrikaziPrekoracenja(true)} style={{ padding: '10px 20px', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-                📊 Proveri prekoračenja
-              </button>
+              <Button
+                variant="contained"
+                color="error"
+                startIcon={<Assessment />}
+                onClick={() => setPrikaziPrekoracenja(true)}
+              >
+                Prekoračenja
+              </Button>
             )}
             {jeAdmin && (
-              <button onClick={() => setPrikaziAdmin(true)} style={{ padding: '10px 20px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-                ⚙️ Admin panel
-              </button>
+              <Button
+                variant="contained"
+                color="secondary"
+                startIcon={<Settings />}
+                onClick={() => setPrikaziAdmin(true)}
+              >
+                Admin panel
+              </Button>
             )}
-          </div>
+          </Stack>
 
           {prikaziFormuFirme && (
             <FormaFirma onSacuvano={() => setPrikaziFormuFirme(false)} onOtkazi={() => setPrikaziFormuFirme(false)} />
@@ -366,50 +465,107 @@ export default function Pocetni({ session, onOdjava }) {
           {prikaziFormuVozila && (
             <FormaNovoVozilo onSacuvano={() => setPrikaziFormuVozila(false)} onOtkazi={() => setPrikaziFormuVozila(false)} />
           )}
-        </div>
+        </Box>
       )}
 
       {smena && (
-        <div style={{ marginTop: 30 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-            <h2>Smena u toku</h2>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              <button onClick={handlePocetniEkran} style={{ padding: '6px 12px', backgroundColor: '#6b7280', color: 'white', border: 'none', borderRadius: 6 }}>
+        <Box>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 2 }}>
+            <Typography component="h2" variant="h5" fontWeight={800}>
+              Smena u toku
+            </Typography>
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                startIcon={<Home />}
+                onClick={handlePocetniEkran}
+              >
                 Početni ekran
-              </button>
-              <button onClick={() => setPrikaziIzvestajSmena(true)} style={{ padding: '6px 12px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6 }}>
-                Izveštaj smene
-              </button>
-              <button onClick={handleZavrsiSmenu} style={{ padding: '6px 12px', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: 6 }}>
-                Završi smenu
-              </button>
-            </div>
-          </div>
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<Description />}
+                onClick={() => setPrikaziIzvestajSmena(true)}
+              >
+                Izveštaj
+              </Button>
+              <Button
+                size="small"
+                variant="contained"
+                color="error"
+                startIcon={<Stop />}
+                onClick={handleZavrsiSmenu}
+              >
+                Završi
+              </Button>
+            </Stack>
+          </Box>
 
-          <p style={{ color: '#666', fontSize: 14 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             Smena počela: {new Date(smena.vreme_pocetka).toLocaleString('sr-RS')}
-            {smena.tip_smene && <span> — <strong>{smena.tip_smene === 'dnevna' ? '☀️ Dnevna' : '🌙 Noćna'}</strong></span>}
-          </p>
+            {smena.tip_smene && (
+              <> — <strong>{smena.tip_smene === 'dnevna' ? 'Dnevna' : 'Noćna'} smena</strong></>
+            )}
+          </Typography>
 
           {!mod && (
-            <div style={{ marginBottom: 20 }}>
-              <h3>Izaberi šta radiš:</h3>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <button onClick={() => setMod('popis')} style={{ padding: '15px 25px', fontSize: 16, backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer' }}>
-                  📋 Popis (zatečeno stanje)
-                </button>
-                <button onClick={() => setMod('evidencija')} style={{ padding: '15px 25px', fontSize: 16, backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer' }}>
-                  🔄 Evidencija (Ulaz/Izlaz)
-                </button>
-              </div>
-              <button
-                onClick={() => setPrikaziDnevnaVozila(true)}
-                style={{ display: 'block', width: '100%', padding: 15, marginTop: 10, fontSize: 16, fontWeight: 'bold', color: '#166534', backgroundColor: '#f0fdf4', border: '2px solid #22c55e', borderRadius: 8, cursor: 'pointer', textAlign: 'left' }}
+            <Box sx={{ mb: 2 }}>
+              <Typography component="h3" variant="h6" fontWeight={800} sx={{ mb: 1.5 }}>
+                Izaberi šta radiš
+              </Typography>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 1.5 }}>
+                <Card variant="outlined" sx={{ flex: 1 }}>
+                  <CardActionArea onClick={() => setMod('popis')} sx={{ p: 1 }}>
+                    <CardContent>
+                      <Stack direction="row" alignItems="center" spacing={1}>
+                        <Assignment color="primary" />
+                        <Box>
+                          <Typography fontWeight={800}>Popis</Typography>
+                          <Typography variant="body2" color="text.secondary">Zatečeno stanje</Typography>
+                        </Box>
+                      </Stack>
+                    </CardContent>
+                  </CardActionArea>
+                </Card>
+                <Card variant="outlined" sx={{ flex: 1 }}>
+                  <CardActionArea onClick={() => setMod('evidencija')} sx={{ p: 1 }}>
+                    <CardContent>
+                      <Stack direction="row" alignItems="center" spacing={1}>
+                        <SwapHoriz color="success" />
+                        <Box>
+                          <Typography fontWeight={800}>Evidencija</Typography>
+                          <Typography variant="body2" color="text.secondary">Ulaz / izlaz</Typography>
+                        </Box>
+                      </Stack>
+                    </CardContent>
+                  </CardActionArea>
+                </Card>
+              </Stack>
+              <Card
+                variant="outlined"
+                sx={{ bgcolor: 'success.lighter', borderColor: 'success.light' }}
               >
-                🚚 Prisutna dnevna vozila ({brojPrisutnihDnevnihVozila ?? '...'})
-              </button>
-              {greskaBrojaDnevnihVozila && <p role="alert" style={{ color: '#b91c1c' }}>{greskaBrojaDnevnihVozila}</p>}
-            </div>
+                <CardActionArea onClick={() => setPrikaziDnevnaVozila(true)} sx={{ p: 0.5 }}>
+                  <CardContent>
+                    <Stack direction="row" alignItems="center" spacing={1}>
+                      <LocalShipping color="success" />
+                      <Box>
+                        <Typography fontWeight={800}>Prisutna dnevna vozila</Typography>
+                        <Typography variant="body2" color="success.dark">
+                          {brojPrisutnihDnevnihVozila ?? 'Učitavam...'}
+                        </Typography>
+                      </Box>
+                    </Stack>
+                  </CardContent>
+                </CardActionArea>
+              </Card>
+              {greskaBrojaDnevnihVozila && (
+                <Alert severity="error" sx={{ mt: 1 }}>{greskaBrojaDnevnihVozila}</Alert>
+              )}
+            </Box>
           )}
 
           {izmenaUnosa && (
@@ -648,8 +804,8 @@ export default function Pocetni({ session, onOdjava }) {
               )}
             </div>
           )}
-        </div>
+        </Box>
       )}
-    </div>
+    </Container>
   )
 }
