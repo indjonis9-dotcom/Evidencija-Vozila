@@ -12,6 +12,12 @@ Administratorsko uklanjanje vozila kao greške zahteva i migraciju
 Naknadno dodavanje propuštenog dnevnog vozila zahteva migraciju
 `supabase/migrations/20261207114900_add_missed_daily_vehicle.sql`.
 
+Evidencija naplate dnevnih vozila zahteva migraciju
+`supabase/migrations/20261215152500_evidencija_naplata_dnevnih_vozila.sql`.
+Pre korišćenja ekrana naplate, primeniti je u Supabase SQL Editor-u. Naplate
+ostaju zabeležene nezavisno od dnevnog statusa vozila; kada je naplata povezana
+sa dnevnim vozilom, njen iznos se automatski dodaje ukupno plaćenom iznosu.
+
 Dnevna smena se može preuzeti od 06:00 (zvanično 07:00–19:00), a noćna od
 18:00 (zvanično 19:00–07:00).
 Automatsko završavanje dnevnih smena u 20:00 i noćnih u 08:00 (vreme Beograda)

@@ -15,6 +15,7 @@ import {
 import { supabase } from './supabaseClient'
 import { izracunajCenu } from './dnevnaVozilaHelper'
 import FormaUlazIzlaz from './FormaUlazIzlaz'
+import EvidencijaNaplata from './EvidencijaNaplata'
 
 const formatDinara = (iznos) => `${new Intl.NumberFormat('sr-RS').format(iznos)} din`
 
@@ -36,6 +37,7 @@ export default function DnevnaVozila({ smenaId, portirId, uloga, jeAdmin, onZatv
   const [cuvamId, setCuvamId] = useState(null)
   const [vremeIzmene, setVremeIzmene] = useState(null)
   const [prikaziDodavanje, setPrikaziDodavanje] = useState(false)
+  const [voziloZaNaplatu, setVoziloZaNaplatu] = useState(null)
   const mozeDodatiDnevno = ['admin', 'portir'].includes(uloga)
 
   const preuzmiVozila = useCallback(async () => {
@@ -125,36 +127,8 @@ export default function DnevnaVozila({ smenaId, portirId, uloga, jeAdmin, onZatv
     }
   }
 
-  const evidentirajUplatu = async (vozilo) => {
-    const iznosZaNaplatu = Math.max(
-      0,
-      izracunajCenu(vozilo.vreme_ulaska, Date.now()) - (vozilo.iznos_placen || 0),
-    )
-    if (iznosZaNaplatu === 0) {
-      await osveziVozila()
-      return
-    }
-
-    setCuvamId(vozilo.id)
-    setGreska(null)
-    setPoruka('')
-    try {
-      const { error } = await supabase
-        .from('dnevna_vozila_status')
-        .update({
-          iznos_placen: vozilo.iznos_placen + iznosZaNaplatu,
-          vreme_placanja: new Date().toISOString(),
-        })
-        .eq('id', vozilo.id)
-
-      if (error) throw error
-      setPoruka(`Uplata za ${vozilo.tablica} je sačuvana.`)
-      await osveziVozila()
-    } catch (error) {
-      setGreska(`Greška pri evidentiranju uplate: ${error.message}`)
-    } finally {
-      setCuvamId(null)
-    }
+  const evidentirajUplatu = (vozilo, iznosZaNaplatu) => {
+    setVoziloZaNaplatu({ ...vozilo, iznosZaNaplatu })
   }
 
   const evidentirajIzlaz = async (vozilo) => {
@@ -211,6 +185,22 @@ export default function DnevnaVozila({ smenaId, portirId, uloga, jeAdmin, onZatv
     } finally {
       setCuvamId(null)
     }
+  }
+
+  if (voziloZaNaplatu) {
+    return (
+      <EvidencijaNaplata
+        dnevnoVozilo={voziloZaNaplatu}
+        onZatvori={() => {
+          setVoziloZaNaplatu(null)
+          osveziVozila()
+        }}
+        onSacuvano={() => {
+          setPoruka(`Naplata za ${voziloZaNaplatu.tablica} je sačuvana.`)
+          osveziVozila()
+        }}
+      />
+    )
   }
 
   return (
@@ -387,10 +377,10 @@ export default function DnevnaVozila({ smenaId, portirId, uloga, jeAdmin, onZatv
                     type="button"
                     variant="contained"
                     color="success"
-                    onClick={() => evidentirajUplatu(vozilo)}
+                    onClick={() => evidentirajUplatu(vozilo, iznosZaNaplatu)}
                     disabled={cuvamId === vozilo.id}
                   >
-                    {cuvamId === vozilo.id ? 'Čuvam...' : `Evidentiraj uplatu · ${formatDinara(iznosZaNaplatu)}`}
+                    {cuvamId === vozilo.id ? 'Čuvam...' : `Evidentiraj naplatu · ${formatDinara(iznosZaNaplatu)}`}
                   </Button>
                 )}
                 <Button

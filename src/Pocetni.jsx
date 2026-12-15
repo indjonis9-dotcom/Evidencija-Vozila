@@ -32,6 +32,7 @@ import {
   Logout,
   PlayArrow,
   Settings,
+  ReceiptLong,
   SwapHoriz,
   Stop,
 } from '@mui/icons-material'
@@ -42,11 +43,15 @@ import FormaNovoVozilo from './FormaNovoVozilo'
 import FormaUlazIzlaz from './FormaUlazIzlaz'
 import Izvestaj from './Izvestaj'
 import DnevnaVozila from './DnevnaVozila'
+import EvidencijaNaplata from './EvidencijaNaplata'
 import Prekoracenja from './Prekoracenja'
 import AdminPanel from './AdminPanel'
 import PretragaFirmi from './PretragaFirmi'
 import { ocistiTablicu } from './tablicaHelper'
 import { nadjiAktivnuSmenu, nadjiKorisnika, nadjiIliKreirajSmenu, zavrsiSmenu } from './smenaHelper'
+import { sumirajNaplate } from './naplateHelper'
+
+const formatDinara = (iznos) => `${new Intl.NumberFormat('sr-RS').format(iznos)} din`
 
 export default function Pocetni({ session, onOdjava }) {
   const [mod, setMod] = useState(null)
@@ -57,8 +62,11 @@ export default function Pocetni({ session, onOdjava }) {
   const [prikaziPrekoracenja, setPrikaziPrekoracenja] = useState(false)
   const [prikaziAdmin, setPrikaziAdmin] = useState(false)
   const [prikaziDnevnaVozila, setPrikaziDnevnaVozila] = useState(false)
+  const [prikaziEvidencijuNaplata, setPrikaziEvidencijuNaplata] = useState(false)
   const [brojPrisutnihDnevnihVozila, setBrojPrisutnihDnevnihVozila] = useState(null)
   const [greskaBrojaDnevnihVozila, setGreskaBrojaDnevnihVozila] = useState(null)
+  const [pregledNaplateDanas, setPregledNaplateDanas] = useState(null)
+  const [greskaPregledaNaplate, setGreskaPregledaNaplate] = useState(null)
   const [popis, setPopis] = useState([])
   const [ulaziIzlazi, setUlaziIzlazi] = useState([])
   const [greska, setGreska] = useState(null)
@@ -100,33 +108,49 @@ export default function Pocetni({ session, onOdjava }) {
   useEffect(() => {
     let aktivan = true
 
-    if (!smena || mod || prikaziDnevnaVozila) {
+    if (!smena || mod || prikaziDnevnaVozila || prikaziEvidencijuNaplata) {
       return () => {
         aktivan = false
       }
     }
 
-    async function ucitajBrojPrisutnihDnevnihVozila() {
-      const { count, error } = await supabase
-        .from('dnevna_vozila_status')
-        .select('id', { count: 'exact', head: true })
-        .eq('prisutan', true)
+    async function ucitajPregledDugmadi() {
+      const sada = new Date()
+      const pocetakDana = new Date(sada.getFullYear(), sada.getMonth(), sada.getDate())
+      const pocetakSutra = new Date(sada.getFullYear(), sada.getMonth(), sada.getDate() + 1)
+      const [{ count, error }, { data: naplate, error: greskaNaplata }] = await Promise.all([
+        supabase
+          .from('dnevna_vozila_status')
+          .select('id', { count: 'exact', head: true })
+          .eq('prisutan', true),
+        supabase
+          .from('naplate_dnevnih_vozila')
+          .select('iznos')
+          .gte('vreme_naplate', pocetakDana.toISOString())
+          .lt('vreme_naplate', pocetakSutra.toISOString()),
+      ])
 
       if (!aktivan) return
       if (error) {
         setGreskaBrojaDnevnihVozila(`Greška pri učitavanju broja dnevnih vozila: ${error.message}`)
-        return
+      } else {
+        setBrojPrisutnihDnevnihVozila(count ?? 0)
+        setGreskaBrojaDnevnihVozila(null)
       }
 
-      setBrojPrisutnihDnevnihVozila(count ?? 0)
-      setGreskaBrojaDnevnihVozila(null)
+      if (greskaNaplata) {
+        setGreskaPregledaNaplate(`Greška pri učitavanju naplata: ${greskaNaplata.message}`)
+      } else {
+        setPregledNaplateDanas(sumirajNaplate(naplate || []))
+        setGreskaPregledaNaplate(null)
+      }
     }
 
-    ucitajBrojPrisutnihDnevnihVozila()
+    ucitajPregledDugmadi()
     return () => {
       aktivan = false
     }
-  }, [smena, mod, prikaziDnevnaVozila])
+  }, [smena, mod, prikaziDnevnaVozila, prikaziEvidencijuNaplata])
 
   const ucitajPodatke = async (smenaId) => {
     if (!smenaId) return
@@ -329,6 +353,10 @@ export default function Pocetni({ session, onOdjava }) {
         onZatvori={() => setPrikaziDnevnaVozila(false)}
       />
     )
+  }
+
+  if (prikaziEvidencijuNaplata) {
+    return <EvidencijaNaplata onZatvori={() => setPrikaziEvidencijuNaplata(false)} />
   }
 
   if (prikaziPrekoracenja) {
@@ -587,8 +615,33 @@ export default function Pocetni({ session, onOdjava }) {
                   </CardContent>
                 </CardActionArea>
               </Card>
+              <Card
+                variant="outlined"
+                sx={{ mt: 1.5, bgcolor: 'primary.lighter', borderColor: 'primary.light' }}
+              >
+                <CardActionArea onClick={() => setPrikaziEvidencijuNaplata(true)} sx={{ p: 0.5 }}>
+                  <CardContent>
+                    <Stack direction="row" alignItems="center" spacing={1}>
+                      <ReceiptLong color="primary" fontSize="large" />
+                      <Box>
+                        <Typography variant="h6" fontWeight={800}>Evidencija naplate</Typography>
+                        <Typography variant="body1" fontWeight={700} color="primary.dark">
+                          {greskaPregledaNaplate
+                            ? 'Pregled naplate nije dostupan'
+                            : pregledNaplateDanas
+                              ? `${pregledNaplateDanas.broj} naplaćenih vozila · ${formatDinara(pregledNaplateDanas.iznos)}`
+                              : 'Učitavam današnji pregled...'}
+                        </Typography>
+                      </Box>
+                    </Stack>
+                  </CardContent>
+                </CardActionArea>
+              </Card>
               {greskaBrojaDnevnihVozila && (
                 <Alert severity="error" sx={{ mt: 1 }}>{greskaBrojaDnevnihVozila}</Alert>
+              )}
+              {greskaPregledaNaplate && (
+                <Alert severity="error" sx={{ mt: 1 }}>{greskaPregledaNaplate}</Alert>
               )}
             </Box>
           )}
