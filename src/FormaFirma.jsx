@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Alert, Button, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material'
 import { supabase } from './supabaseClient'
 
 export default function FormaFirma({ onSacuvano, onOtkazi }) {
@@ -43,62 +44,79 @@ export default function FormaFirma({ onSacuvano, onOtkazi }) {
   }
 
   return (
-    <form onSubmit={handleSacuvaj} style={{ marginTop: 20, padding: 20, border: '2px solid #2563eb', borderRadius: 8, backgroundColor: '#f0f7ff' }}>
-      <h3>Nova firma</h3>
-      {greska && <p style={{ color: 'red' }}>{greska}</p>}
+    <Paper
+      component="form"
+      onSubmit={handleSacuvaj}
+      variant="outlined"
+      sx={{
+        mt: 2,
+        p: { xs: 2, sm: 3 },
+        borderWidth: 2,
+        borderColor: 'primary.main',
+        bgcolor: 'primary.50',
+      }}
+    >
+      <Typography component="h3" variant="h6" fontWeight={800} sx={{ mb: 2 }}>
+        Nova firma
+      </Typography>
+      {greska && <Alert severity="error" sx={{ mb: 2 }}>{greska}</Alert>}
 
-      <div style={{ marginBottom: 10 }}>
-        <label>Naziv firme *</label>
-        <input
-          type="text"
+      <Stack spacing={2}>
+        <TextField
+          fullWidth
+          required
+          label="Naziv firme"
           value={naziv}
           onChange={(e) => setNaziv(e.target.value)}
           placeholder="npr. Transport DOO"
-          style={{ width: '100%', padding: 8, marginTop: 4 }}
-          required
         />
-      </div>
 
-      <div style={{ marginBottom: 10 }}>
-        <label>Kategorija</label>
-        <select value={kategorija} onChange={(e) => setKategorija(e.target.value)} style={{ width: '100%', padding: 8, marginTop: 4 }}>
-          <option value="mesecni">Mesečni</option>
-          <option value="dnevni">Dnevni</option>
-          <option value="gost">Gost</option>
-          <option value="utovar_istovar">Utovar/Istovar</option>
-        </select>
-      </div>
+        <TextField
+          select
+          fullWidth
+          label="Kategorija"
+          value={kategorija}
+          onChange={(e) => setKategorija(e.target.value)}
+        >
+          <MenuItem value="mesecni">Mesečni</MenuItem>
+          <MenuItem value="dnevni">Dnevni</MenuItem>
+          <MenuItem value="gost">Gost</MenuItem>
+          <MenuItem value="utovar_istovar">Utovar/Istovar</MenuItem>
+        </TextField>
 
-      {kategorija === 'mesecni' && (
-        <div style={{ marginBottom: 15 }}>
-          <label>Broj mesečnih mesta (opciono)</label>
-          <input
+        {kategorija === 'mesecni' && (
+          <TextField
+            fullWidth
             type="number"
+            label="Broj mesečnih mesta (opciono)"
             value={brojMesta}
             onChange={(e) => setBrojMesta(e.target.value)}
             placeholder="npr. 5"
-            style={{ width: '100%', padding: 8, marginTop: 4 }}
           />
-        </div>
-      )}
+        )}
 
-      <div style={{ marginBottom: 15 }}>
-        <label>Napomena</label>
-        <input
-          type="text"
+        <TextField
+          fullWidth
+          label="Napomena"
           value={napomena}
           onChange={(e) => setNapomena(e.target.value)}
-          placeholder="opciono"
-          style={{ width: '100%', padding: 8, marginTop: 4 }}
+          placeholder="Opciono"
         />
-      </div>
 
-      <div style={{ display: 'flex', gap: 10 }}>
-        <button type="submit" disabled={cuvam} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-          {cuvam ? 'Čuvam...' : 'Sačuvaj firmu'}
-        </button>
-        <button type="button" onClick={onOtkazi} style={{ padding: '10px 20px' }}>Otkaži</button>
-      </div>
-    </form>
+        <Stack direction={{ xs: 'column-reverse', sm: 'row' }} spacing={1} justifyContent="flex-end">
+          <Button type="button" variant="outlined" color="inherit" onClick={onOtkazi}>
+            Otkaži
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={cuvam}
+            startIcon={cuvam ? <CircularProgress size={18} color="inherit" /> : undefined}
+          >
+            {cuvam ? 'Čuvam...' : 'Sačuvaj firmu'}
+          </Button>
+        </Stack>
+      </Stack>
+    </Paper>
   )
 }
