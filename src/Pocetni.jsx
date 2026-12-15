@@ -18,6 +18,7 @@ import {
   Assessment,
   Assignment,
   Description,
+  EditOutlined,
   Home,
   LocalShipping,
   Logout,
@@ -652,97 +653,144 @@ export default function Pocetni({ session, onOdjava }) {
           )}
 
           {mod === 'popis' && (
-            <div style={{ marginBottom: 20 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h3>📋 Popis vozila</h3>
-                <button onClick={() => { setMod(null); setPrikaziFormu(false) }} style={{ padding: '4px 10px' }}>← Nazad</button>
-              </div>
+            <Box sx={{ mb: 3 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                <Typography component="h3" variant="h5" fontWeight={800}>Popis vozila</Typography>
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  onClick={() => { setMod(null); setPrikaziFormu(false) }}
+                >
+                  Nazad
+                </Button>
+              </Box>
 
               {!popisZavrsen && !prikaziFormu && (
-                <button onClick={() => setPrikaziFormu(true)} style={{ display: 'block', width: '100%', padding: 15, fontSize: 16, backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer', marginBottom: 20 }}>
-                  ➕ Dodaj vozilo u popis
-                </button>
+                <Button
+                  fullWidth
+                  variant="contained"
+                  size="large"
+                  startIcon={<Add />}
+                  onClick={() => setPrikaziFormu(true)}
+                  sx={{ mb: 2, py: 1.5 }}
+                >
+                  Dodaj vozilo u popis
+                </Button>
               )}
 
               {prikaziFormu && !popisZavrsen && (
                 <FormaVozila smenaId={smena.id} portirId={korisnik?.id} onSacuvano={handleSacuvano} onOtkazi={() => setPrikaziFormu(false)} />
               )}
 
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
                 {!popisZavrsen ? (
-                  <button onClick={handleZavrsiPopis} disabled={popis.length === 0} style={{ padding: '10px 20px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: popis.length === 0 ? 'not-allowed' : 'pointer' }}>
-                    ✅ Završi popis
-                  </button>
+                  <Button
+                    variant="contained"
+                    color="success"
+                    onClick={handleZavrsiPopis}
+                    disabled={popis.length === 0}
+                  >
+                    Završi popis
+                  </Button>
                 ) : (
                   <>
-                    <button disabled style={{ padding: '10px 20px', backgroundColor: '#e5e7eb', color: '#166534', border: '1px solid #16a34a', borderRadius: 6, fontWeight: 'bold' }}>
-                      ✅ Popis završen
-                    </button>
-                    <button onClick={handleNastaviPopis} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6 }}>
+                    <Button disabled variant="outlined" color="success">
+                      Popis završen
+                    </Button>
+                    <Button variant="contained" onClick={handleNastaviPopis}>
                       Nastavi popis
-                    </button>
-                    <button onClick={() => setPrikaziIzvestajSmena(true)} style={{ padding: '10px 20px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: 6 }}>
-                      📋 Izveštaj popisa
-                    </button>
+                    </Button>
+                    <Button
+                      variant="outlined"
+                      startIcon={<Description />}
+                      onClick={() => setPrikaziIzvestajSmena(true)}
+                    >
+                      Izveštaj popisa
+                    </Button>
                   </>
                 )}
-              </div>
+              </Stack>
 
-              <h4>Popisana vozila ({popis.length})</h4>
+              <Typography component="h4" variant="h6" fontWeight={800} sx={{ mb: 1.5 }}>
+                Popisana vozila ({popis.length})
+              </Typography>
               {popis.length === 0 ? (
-                <p style={{ color: '#666' }}>Još nema popisanih vozila.</p>
+                <Alert severity="info">Još nema popisanih vozila.</Alert>
               ) : (
-                <ul style={{ listStyle: 'none', padding: 0 }}>
+                <Stack spacing={1}>
                   {popis.map((v) => (
-                    <li
+                    <Card
                       key={v.id}
-                      style={{
-                        padding: 10,
-                        paddingLeft: v.kategorija === 'dnevni' ? 8 : 10,
-                        borderBottom: '1px solid #eee',
-                        borderLeft: v.kategorija === 'dnevni' ? '4px solid #22c55e' : '4px solid transparent',
-                        borderRadius: 4,
-                        backgroundColor: v.kategorija === 'dnevni' ? '#f0fdf4' : 'transparent',
-                        fontSize: 18,
+                      variant="outlined"
+                      sx={{
+                        borderLeft: v.kategorija === 'dnevni' ? 4 : undefined,
+                        borderLeftColor: v.kategorija === 'dnevni' ? 'success.main' : undefined,
+                        bgcolor: v.kategorija === 'dnevni' ? 'success.lighter' : 'background.paper',
                       }}
                     >
-                      <strong style={{ fontSize: 18 }}>{v.tablica}</strong> — <span style={{ fontSize: 18 }}>{v.tip_vozila}</span>
-                      {v.firme?.naziv && <> — {v.firme.naziv}</>}
-                      {v.kategorija === 'dnevni' && (
-                        <span style={{ display: 'inline-block', marginLeft: 8, padding: '2px 8px', borderRadius: 999, backgroundColor: '#dcfce7', color: '#166534', fontSize: 12, fontWeight: 'bold', verticalAlign: 'middle' }}>
-                          DNEVNO
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleIzmeniUnos(v)}
-                        style={{ marginLeft: 10, padding: '4px 8px' }}
-                      >
-                        Izmeni
-                      </button>
-                    </li>
+                      <CardContent sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, flexWrap: 'wrap', '&:last-child': { pb: 2 } }}>
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography variant="h6" fontWeight={800}>
+                            {v.tablica}
+                            {v.kategorija === 'dnevni' && <Chip label="Dnevno" color="success" size="small" sx={{ ml: 1 }} />}
+                          </Typography>
+                          <Typography color="text.secondary">
+                            {v.tip_vozila}{v.firme?.naziv ? ` · ${v.firme.naziv}` : ''}
+                          </Typography>
+                        </Box>
+                        <Button
+                          type="button"
+                          size="small"
+                          variant="outlined"
+                          startIcon={<EditOutlined />}
+                          onClick={() => handleIzmeniUnos(v)}
+                        >
+                          Izmeni
+                        </Button>
+                      </CardContent>
+                    </Card>
                   ))}
-                </ul>
+                </Stack>
               )}
-            </div>
+            </Box>
           )}
 
           {mod === 'evidencija' && (
-            <div style={{ marginBottom: 20 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h3>🔄 Evidencija ulaza/izlaza</h3>
-                <button onClick={() => { setMod(null); setPodmod(null); setPrikaziFormu(false) }} style={{ padding: '4px 10px' }}>← Nazad</button>
-              </div>
+            <Box sx={{ mb: 3 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                <Typography component="h3" variant="h5" fontWeight={800}>
+                  Evidencija ulaza/izlaza
+                </Typography>
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  onClick={() => { setMod(null); setPodmod(null); setPrikaziFormu(false) }}
+                >
+                  Nazad
+                </Button>
+              </Box>
 
               {!podmod && (
-                <div style={{ display: 'flex', gap: 10, marginBottom: 20 }}>
-                  <button onClick={() => { setPodmod('ulaz'); setPrikaziFormu(true) }} style={{ flex: 1, padding: 20, fontSize: 18, backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer' }}>
-                    ⬅️ ULAZ
-                  </button>
-                  <button onClick={() => { setPodmod('izlaz'); setPrikaziFormu(true) }} style={{ flex: 1, padding: 20, fontSize: 18, backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: 8, cursor: 'pointer' }}>
-                    ➡️ IZLAZ
-                  </button>
-                </div>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2 }}>
+                  <Button
+                    fullWidth
+                    size="large"
+                    variant="contained"
+                    color="success"
+                    onClick={() => { setPodmod('ulaz'); setPrikaziFormu(true) }}
+                  >
+                    ULAZ
+                  </Button>
+                  <Button
+                    fullWidth
+                    size="large"
+                    variant="contained"
+                    color="error"
+                    onClick={() => { setPodmod('izlaz'); setPrikaziFormu(true) }}
+                  >
+                    IZLAZ
+                  </Button>
+                </Stack>
               )}
 
               {podmod && prikaziFormu && (
@@ -755,54 +803,64 @@ export default function Pocetni({ session, onOdjava }) {
                 />
               )}
 
-              <h4>Ulazi i izlazi ({ulaziIzlazi.length})</h4>
+              <Typography component="h4" variant="h6" fontWeight={800} sx={{ mb: 1.5 }}>
+                Ulazi i izlazi ({ulaziIzlazi.length})
+              </Typography>
               {ulaziIzlazi.length === 0 ? (
-                <p style={{ color: '#666' }}>Još nema ulaza/izlaza.</p>
+                <Alert severity="info">Još nema ulaza/izlaza.</Alert>
               ) : (
-                <ul style={{ listStyle: 'none', padding: 0 }}>
+                <Stack spacing={1}>
                   {ulaziIzlazi.map((v) => (
-                    <li
+                    <Card
                       key={v.id}
-                      style={{
-                        padding: 10,
-                        paddingLeft: v.kategorija === 'dnevni' ? 8 : 10,
-                        borderBottom: '1px solid #eee',
-                        borderLeft: v.kategorija === 'dnevni' ? '4px solid #22c55e' : '4px solid transparent',
-                        borderRadius: 4,
-                        backgroundColor: v.kategorija === 'dnevni' ? '#f0fdf4' : 'transparent',
+                      variant="outlined"
+                      sx={{
+                        borderLeft: v.kategorija === 'dnevni' ? 4 : undefined,
+                        borderLeftColor: v.kategorija === 'dnevni' ? 'success.main' : undefined,
+                        bgcolor: v.kategorija === 'dnevni' ? 'success.lighter' : 'background.paper',
                       }}
                     >
-                      <span style={{ color: v.tip_unosa === 'ulaz' ? '#16a34a' : '#dc2626', fontWeight: 'bold' }}>
-                        {v.tip_unosa === 'ulaz' ? '⬅️ ULAZ' : '➡️ IZLAZ'}
-                      </span>
-                      {' '}— <strong>{v.tablica}</strong> — {v.tip_vozila}
-                      {v.firme?.naziv && <> — {v.firme.naziv}</>}
-                      {v.kategorija === 'dnevni' && (
-                        <span style={{ display: 'inline-block', marginLeft: 8, padding: '2px 8px', borderRadius: 999, backgroundColor: '#dcfce7', color: '#166534', fontSize: 12, fontWeight: 'bold', verticalAlign: 'middle' }}>
-                          DNEVNO
-                        </span>
-                      )}
-                      <div style={{ fontSize: 12, color: '#666' }}>
-                        {new Date(v.vreme).toLocaleString('sr-RS')}
-                      </div>
-                      {v.napomena && (
-                        <div style={{ marginTop: 4, color: v.napomena.includes('PREKORAČENJE POTVRĐENO') ? '#b45309' : '#666', fontSize: 13 }}>
-                          {v.napomena.includes('PREKORAČENJE POTVRĐENO') && <strong>⚠️ </strong>}
-                          {v.napomena}
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleIzmeniUnos(v)}
-                        style={{ marginTop: 6, padding: '4px 8px' }}
-                      >
-                        Izmeni
-                      </button>
-                    </li>
+                      <CardContent sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5, flexWrap: 'wrap', '&:last-child': { pb: 2 } }}>
+                        <Box sx={{ minWidth: 0, flex: 1 }}>
+                          <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+                            <Chip
+                              label={v.tip_unosa === 'ulaz' ? 'ULAZ' : 'IZLAZ'}
+                              color={v.tip_unosa === 'ulaz' ? 'success' : 'error'}
+                              size="small"
+                            />
+                            <Typography variant="h6" fontWeight={800}>{v.tablica}</Typography>
+                            {v.kategorija === 'dnevni' && <Chip label="Dnevno" color="success" size="small" />}
+                          </Stack>
+                          <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+                            {v.tip_vozila}{v.firme?.naziv ? ` · ${v.firme.naziv}` : ''}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                            {new Date(v.vreme).toLocaleString('sr-RS')}
+                          </Typography>
+                          {v.napomena && (
+                            <Alert
+                              severity={v.napomena.includes('PREKORAČENJE POTVRĐENO') ? 'warning' : 'info'}
+                              sx={{ mt: 1 }}
+                            >
+                              {v.napomena}
+                            </Alert>
+                          )}
+                        </Box>
+                        <Button
+                          type="button"
+                          size="small"
+                          variant="outlined"
+                          startIcon={<EditOutlined />}
+                          onClick={() => handleIzmeniUnos(v)}
+                        >
+                          Izmeni
+                        </Button>
+                      </CardContent>
+                    </Card>
                   ))}
-                </ul>
+                </Stack>
               )}
-            </div>
+            </Box>
           )}
         </Box>
       )}
