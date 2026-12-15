@@ -9,7 +9,7 @@ import AdminKorisnici from './AdminKorisnici'
 import AdminPrimaoci from './AdminPrimaoci'
 
 export default function AdminPanel({ onZatvori }) {
-  const [sekcija, setSekcija] = useState('smene')
+  const [sekcija, setSekcija] = useState('izvestaji')
 
   return (
     <Container maxWidth="md" sx={{ py: { xs: 2, sm: 3 } }}>
@@ -31,12 +31,12 @@ export default function AdminPanel({ onZatvori }) {
         aria-label="Administratorske sekcije"
         sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
       >
+        <Tab value="izvestaji" icon={<Assessment />} label="Izveštaji" />
         <Tab value="smene" icon={<Schedule />} label="Smene" />
         <Tab value="firme" icon={<Business />} label="Firme" />
         <Tab value="vozila" icon={<LocalShipping />} label="Vozila" />
         <Tab value="korisnici" icon={<PeopleAlt />} label="Korisnici" />
         <Tab value="primaoci" icon={<Email />} label="E-mail primaoci" />
-        <Tab value="izvestaji" icon={<Assessment />} label="Izveštaji" />
       </Tabs>
 
       {sekcija === 'smene' && <AdminSmene />}
