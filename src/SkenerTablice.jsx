@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack } from '@mui/material'
 import { ocistiTablicu } from './tablicaHelper'
 
@@ -10,11 +10,17 @@ export default function SkenerTablice({ onSkenirano }) {
   const [lampaUkljucena, setLampaUkljucena] = useState(false)
   const videoRef = useRef(null)
 
-  useEffect(() => {
-    if (kamera && videoRef.current) {
-      videoRef.current.srcObject = kamera
-    }
+  const poveziVideo = useCallback((video) => {
+    videoRef.current = video
+    if (!video || !kamera) return
 
+    video.srcObject = kamera
+    video.play().catch((error) => {
+      setStatus(`Video sa kamere nije moguće prikazati: ${error.message || 'pokušajte ponovo.'}`)
+    })
+  }, [kamera])
+
+  useEffect(() => {
     return () => {
       kamera?.getTracks().forEach((track) => track.stop())
     }
@@ -180,7 +186,7 @@ export default function SkenerTablice({ onSkenirano }) {
         <DialogContent>
           <Box
             component="video"
-            ref={videoRef}
+            ref={poveziVideo}
             autoPlay
             muted
             playsInline
