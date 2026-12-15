@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Alert, Box, Button, Checkbox, FormControlLabel, Paper, Stack, TextField, Typography } from '@mui/material'
 import { posaljiEmail } from './EmailHelper'
 import { supabase } from './supabaseClient'
 
@@ -88,52 +89,61 @@ export default function EmailForma({
   }
 
   return (
-    <div style={{ marginTop: 20, padding: 15, border: '1px solid #ddd', borderRadius: 8, backgroundColor: '#f9fafb' }} className="no-print">
-      <h4 style={{ marginTop: 0 }}>📧 Pošalji izveštaj na email</h4>
+    <Paper variant="outlined" sx={{ mt: 2, p: { xs: 2, sm: 2.5 }, bgcolor: 'action.hover' }} className="no-print">
+      <Typography component="h3" variant="subtitle1" fontWeight={800} sx={{ mb: 1.5 }}>
+        📧 Pošalji izveštaj na email
+      </Typography>
 
       {primaoci.length > 0 && (
-        <div style={{ marginBottom: 12 }}>
-          <p style={{ margin: '0 0 6px 0', fontSize: 14, fontWeight: 'bold' }}>Izaberi primaoce:</p>
-          {primaoci.map(p => (
-            <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={izabraniEmailovi.includes(p.email)}
-                onChange={() => toggleEmail(p.email)}
-                style={{ width: 17, height: 17 }}
+        <Box sx={{ mb: 1.5 }}>
+          <Typography variant="body2" fontWeight={700} sx={{ mb: 0.5 }}>Izaberi primaoce:</Typography>
+          <Stack>
+            {primaoci.map(p => (
+              <FormControlLabel
+                key={p.id}
+                control={
+                  <Checkbox
+                    checked={izabraniEmailovi.includes(p.email)}
+                    onChange={() => toggleEmail(p.email)}
+                  />
+                }
+                label={<><strong>{p.naziv}</strong> ({p.email})</>}
               />
-              <span><strong>{p.naziv}</strong> ({p.email})</span>
-            </label>
-          ))}
-        </div>
+            ))}
+          </Stack>
+        </Box>
       )}
 
       {greskaUcitanosti && (
-        <p style={{ color: '#b91c1c', fontSize: 13 }}>
+        <Alert severity="error" sx={{ mb: 1.5 }}>
           Lista primaoca nije učitana: {greskaUcitanosti}
-        </p>
+        </Alert>
       )}
 
-      <div style={{ marginBottom: 12 }}>
-        <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Dodatni email (opciono):</label>
-        <input
-          type="email"
-          placeholder="email@primer.com"
-          value={dodatniEmail}
-          onChange={(e) => setDodatniEmail(e.target.value)}
-          style={{ width: '100%', padding: 8, boxSizing: 'border-box' }}
-        />
-      </div>
+      <TextField
+        fullWidth
+        type="email"
+        label="Dodatni email (opciono)"
+        placeholder="email@primer.com"
+        value={dodatniEmail}
+        onChange={(e) => setDodatniEmail(e.target.value)}
+        sx={{ mb: 1.5 }}
+      />
 
-      <button
+      <Button
+        variant="contained"
+        color="success"
         onClick={handlePosalji}
         disabled={saljem}
-        style={{ padding: '10px 20px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer', fontWeight: 'bold' }}
       >
         {saljem ? 'Šaljem...' : '✉️ Pošalji izveštaj'}
-      </button>
+      </Button>
 
-      {poruka && <p style={{ marginTop: 10, fontWeight: 'bold' }}>{poruka}</p>}
-    </div>
+      {poruka && (
+        <Alert severity={poruka.startsWith('✅') ? 'success' : 'error'} sx={{ mt: 1.5 }}>
+          {poruka}
+        </Alert>
+      )}
+    </Paper>
   )
 }

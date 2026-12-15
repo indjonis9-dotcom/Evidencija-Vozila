@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   Alert,
   Box,
   Button,
@@ -23,6 +26,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
+import ExpandMore from '@mui/icons-material/ExpandMore'
 import { supabase } from './supabaseClient'
 import PretragaFirmi from './PretragaFirmi'
 import EmailForma from './EmailForma'
@@ -553,55 +557,75 @@ function FirmeIzvestaj() {
   }
 
   return (
-    <div>
-      <div style={{ marginBottom: 20, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }} className="no-print">
-        <label><strong>Mesec:</strong></label>
-        <input type="month" value={mesec} onChange={(e) => setMesec(e.target.value)} style={{ padding: 8 }} />
-        <button onClick={handleUcitaj} disabled={ucitavam} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+    <Box>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} sx={{ mb: 2 }} className="no-print">
+        <TextField
+          type="month"
+          label="Mesec"
+          value={mesec}
+          onChange={(e) => setMesec(e.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+        <Button
+          variant="contained"
+          onClick={handleUcitaj}
+          disabled={ucitavam}
+          startIcon={ucitavam ? <CircularProgress size={18} color="inherit" /> : undefined}
+        >
           {ucitavam ? 'Učitavam...' : 'Prikaži'}
-        </button>
-      </div>
+        </Button>
+      </Stack>
 
-      <div style={{ marginBottom: 20 }} className="no-print">
-        <label><strong>Firma (opciono):</strong></label>
-        <div style={{ marginTop: 4 }}>
-          <PretragaFirmi vrednost={filterFirma} onPromena={setFilterFirma} placeholder="Sve firme — ili ukucaj naziv..." />
-        </div>
-      </div>
+      <Box sx={{ mb: 2 }} className="no-print">
+        <Typography variant="body2" fontWeight={700} sx={{ mb: 0.75 }}>Firma (opciono)</Typography>
+        <PretragaFirmi vrednost={filterFirma} onPromena={setFilterFirma} placeholder="Sve firme — ili ukucaj naziv..." />
+      </Box>
 
-      {greska && <p style={{ color: 'red' }}>{greska}</p>}
+      {greska && <Alert severity="error" sx={{ mb: 2 }}>{greska}</Alert>}
+      {ucitavam && (
+        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ justifyContent: 'center', py: 3 }}>
+          <CircularProgress size={22} />
+          <Typography color="text.secondary">Učitavam izveštaj po firmama...</Typography>
+        </Stack>
+      )}
       {podaci.length > 0 && (
         <>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#eee' }}>
-                <th style={th}>Firma</th>
-                <th style={th}>Mesta</th>
-                <th style={th}>Teretna</th>
-                <th style={th}>Prekoračenje</th>
-                <th style={th}>Ulaz</th>
-                <th style={th}>Izlaz</th>
-              </tr>
-            </thead>
-            <tbody>
+          <TableContainer component={Paper} variant="outlined">
+            <Table size="small" aria-label="Mesečni izveštaj po firmama">
+              <TableHead>
+                <TableRow sx={{ bgcolor: 'action.hover' }}>
+                  <TableCell>Firma</TableCell>
+                  <TableCell>Mesta</TableCell>
+                  <TableCell>Teretna</TableCell>
+                  <TableCell>Prekoračenje</TableCell>
+                  <TableCell>Ulaz</TableCell>
+                  <TableCell>Izlaz</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
               {podaci.map((r) => (
-                <tr key={r.naziv}>
-                  <td style={td}><strong>{r.naziv}</strong></td>
-                  <td style={td}>{r.broj_mesta || '-'}</td>
-                  <td style={td}>{r.mesta_vozila}</td>
-                  <td style={{ ...td, color: r.prekoracenje > 0 ? 'red' : 'green', fontWeight: 'bold' }}>{r.prekoracenje}</td>
-                  <td style={td}>{r.ulaz}</td>
-                  <td style={td}>{r.izlaz}</td>
-                </tr>
+                <TableRow key={r.naziv} hover>
+                  <TableCell sx={{ fontWeight: 700 }}>{r.naziv}</TableCell>
+                  <TableCell>{r.broj_mesta || '-'}</TableCell>
+                  <TableCell>{r.mesta_vozila}</TableCell>
+                  <TableCell>
+                    <Chip
+                      size="small"
+                      label={r.prekoracenje}
+                      color={r.prekoracenje > 0 ? 'error' : 'success'}
+                    />
+                  </TableCell>
+                  <TableCell>{r.ulaz}</TableCell>
+                  <TableCell>{r.izlaz}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+              </TableBody>
+            </Table>
+          </TableContainer>
 
-          <div style={{ marginTop: 20 }} className="no-print">
-            <button onClick={handleStampa} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-              🖨️ Štampaj
-            </button>
-          </div>
+          <Button className="no-print" variant="contained" onClick={handleStampa} sx={{ mt: 2 }}>
+            Štampaj
+          </Button>
 
           <EmailForma
             subject={`Mesečni izveštaj po firmama — ${mesec}`}
@@ -611,7 +635,7 @@ function FirmeIzvestaj() {
           />
         </>
       )}
-    </div>
+    </Box>
   )
 }
 
@@ -687,66 +711,86 @@ function VozilaIzvestaj() {
   }
 
   return (
-    <div>
-      <div style={{ marginBottom: 20, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }} className="no-print">
-        <label><strong>Od:</strong></label>
-        <input type="date" value={odDatuma} onChange={(e) => setOdDatuma(e.target.value)} style={{ padding: 8 }} />
-        <label><strong>Do:</strong></label>
-        <input type="date" value={doDatuma} onChange={(e) => setDoDatuma(e.target.value)} style={{ padding: 8 }} />
-        <button onClick={handleUcitaj} disabled={ucitavam} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+    <Box>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} sx={{ mb: 2 }} className="no-print">
+        <TextField
+          type="date"
+          label="Od"
+          value={odDatuma}
+          onChange={(e) => setOdDatuma(e.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+        <TextField
+          type="date"
+          label="Do"
+          value={doDatuma}
+          onChange={(e) => setDoDatuma(e.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+        <Button
+          variant="contained"
+          onClick={handleUcitaj}
+          disabled={ucitavam}
+          startIcon={ucitavam ? <CircularProgress size={18} color="inherit" /> : undefined}
+        >
           {ucitavam ? 'Učitavam...' : 'Prikaži'}
-        </button>
-      </div>
+        </Button>
+      </Stack>
 
-      <div style={{ marginBottom: 20 }} className="no-print">
-        <label><strong>Firma (opciono):</strong></label>
-        <div style={{ marginTop: 4 }}>
-          <PretragaFirmi vrednost={filterFirma} onPromena={setFilterFirma} placeholder="Sve firme — ili ukucaj naziv..." />
-        </div>
-      </div>
+      <Box sx={{ mb: 2 }} className="no-print">
+        <Typography variant="body2" fontWeight={700} sx={{ mb: 0.75 }}>Firma (opciono)</Typography>
+        <PretragaFirmi vrednost={filterFirma} onPromena={setFilterFirma} placeholder="Sve firme — ili ukucaj naziv..." />
+      </Box>
 
       {podaci.length > 0 && (
-        <input
-          placeholder="Pretraži tablicu ili firmu..."
+        <TextField
+          fullWidth
+          label="Pretraži tablicu ili firmu"
           value={pretraga}
           onChange={(e) => setPretraga(e.target.value)}
-          style={{ width: '100%', padding: 8, marginBottom: 15 }}
           className="no-print"
+          sx={{ mb: 2 }}
         />
       )}
 
-      {greska && <p style={{ color: 'red' }}>{greska}</p>}
+      {greska && <Alert severity="error" sx={{ mb: 2 }}>{greska}</Alert>}
+      {ucitavam && (
+        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ justifyContent: 'center', py: 3 }}>
+          <CircularProgress size={22} />
+          <Typography color="text.secondary">Učitavam izveštaj po vozilima...</Typography>
+        </Stack>
+      )}
 
       {filtrirano.length > 0 && (
         <>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#eee' }}>
-                <th style={th}>Tablica</th>
-                <th style={th}>Tip</th>
-                <th style={th}>Firma</th>
-                <th style={th}>Broj unosa</th>
-                <th style={th}>Poslednji</th>
-              </tr>
-            </thead>
-            <tbody>
+          <TableContainer component={Paper} variant="outlined">
+            <Table size="small" aria-label="Izveštaj po vozilima">
+              <TableHead>
+                <TableRow sx={{ bgcolor: 'action.hover' }}>
+                  <TableCell>Tablica</TableCell>
+                  <TableCell>Tip</TableCell>
+                  <TableCell>Firma</TableCell>
+                  <TableCell>Broj unosa</TableCell>
+                  <TableCell>Poslednji</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
               {filtrirano.map((p) => (
-                <tr key={p.tablica}>
-                  <td style={td}><strong>{p.tablica}</strong></td>
-                  <td style={td}>{p.tip_vozila}</td>
-                  <td style={td}>{p.firma}</td>
-                  <td style={td}>{p.broj}</td>
-                  <td style={td}>{new Date(p.poslednji).toLocaleString('sr-RS')}</td>
-                </tr>
+                <TableRow key={p.tablica} hover>
+                  <TableCell sx={{ fontWeight: 700 }}>{p.tablica}</TableCell>
+                  <TableCell>{p.tip_vozila}</TableCell>
+                  <TableCell>{p.firma}</TableCell>
+                  <TableCell>{p.broj}</TableCell>
+                  <TableCell>{new Date(p.poslednji).toLocaleString('sr-RS')}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+              </TableBody>
+            </Table>
+          </TableContainer>
 
-          <div style={{ marginTop: 20, display: 'flex', gap: 10 }} className="no-print">
-            <button onClick={handleStampa} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-              🖨️ Štampaj
-            </button>
-          </div>
+          <Button className="no-print" variant="contained" onClick={handleStampa} sx={{ mt: 2 }}>
+            Štampaj
+          </Button>
 
           <EmailForma
             subject={`Izveštaj po vozilima — ${odDatuma} do ${doDatuma}`}
@@ -757,7 +801,7 @@ function VozilaIzvestaj() {
           />
         </>
       )}
-    </div>
+    </Box>
   )
 }
 
@@ -888,103 +932,144 @@ function MesecniIzvestaj() {
   }
 
   return (
-    <div>
-      <div style={{ marginBottom: 20, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }} className="no-print">
-        <label><strong>Mesec:</strong></label>
-        <input type="month" value={mesec} onChange={(e) => setMesec(e.target.value)} style={{ padding: 8 }} />
-        <button onClick={handleUcitaj} disabled={ucitavam} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
+    <Box>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} sx={{ mb: 2 }} className="no-print">
+        <TextField
+          type="month"
+          label="Mesec"
+          value={mesec}
+          onChange={(e) => setMesec(e.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+        <Button
+          variant="contained"
+          onClick={handleUcitaj}
+          disabled={ucitavam}
+          startIcon={ucitavam ? <CircularProgress size={18} color="inherit" /> : undefined}
+        >
           {ucitavam ? 'Učitavam...' : 'Prikaži'}
-        </button>
-      </div>
+        </Button>
+      </Stack>
 
-      {greska && <p style={{ color: 'red' }}>{greska}</p>}
+      {greska && <Alert severity="error" sx={{ mb: 2 }}>{greska}</Alert>}
+      {ucitavam && (
+        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ justifyContent: 'center', py: 3 }}>
+          <CircularProgress size={22} />
+          <Typography color="text.secondary">Učitavam mesečni izveštaj...</Typography>
+        </Stack>
+      )}
       {podaci && (
         <>
-          <div style={{ padding: 15, border: '1px solid #ddd', borderRadius: 8, marginBottom: 20 }}>
-            <h4 style={{ marginTop: 0 }}>Zbirno za {mesec}</h4>
-            <p><strong>Ukupno unosa:</strong> {podaci.ukupno}</p>
-            <p><strong>Jedinstvenih vozila:</strong> {podaci.jedinstveneTablice}</p>
-            <p><strong>Popis:</strong> {podaci.popis} | <strong>Ulaz:</strong> {podaci.ulaz} | <strong>Izlaz:</strong> {podaci.izlaz}</p>
-          </div>
+          <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
+            <Typography component="h3" variant="subtitle1" fontWeight={800} sx={{ mb: 1.5 }}>
+              Zbirno za {mesec}
+            </Typography>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap flexWrap="wrap">
+              <Chip label={`Ukupno unosa: ${podaci.ukupno}`} />
+              <Chip label={`Jedinstvenih vozila: ${podaci.jedinstveneTablice}`} />
+              <Chip label={`Popis: ${podaci.popis}`} color="primary" />
+              <Chip label={`Ulaz: ${podaci.ulaz}`} color="success" />
+              <Chip label={`Izlaz: ${podaci.izlaz}`} color="error" />
+            </Stack>
+          </Paper>
 
-          <h4>Pregled po firmama ({podaci.firme.length})</h4>
+          <Typography component="h3" variant="h6" fontWeight={800} sx={{ mb: 1.5 }}>
+            Pregled po firmama ({podaci.firme.length})
+          </Typography>
           {podaci.firme.length === 0 ? (
-            <p>Nema podataka za izabrani mesec.</p>
+            <Alert severity="info">Nema podataka za izabrani mesec.</Alert>
           ) : podaci.firme.map(firma => (
-            <section key={firma.id} style={{ padding: 15, border: '1px solid #ddd', borderRadius: 8, marginBottom: 15, breakInside: 'avoid' }}>
-              <h4 style={{ marginTop: 0, marginBottom: 8 }}>{firma.naziv}</h4>
-              <p style={{ margin: '6px 0' }}>
-                <strong>Kategorija:</strong> {firma.kategorijaFirme || '-'}{' | '}
-                <strong>Dozvoljeno mesta:</strong> {firma.brojMesta ?? '-'}{' | '}
-                <strong>Popis:</strong> {firma.popis}{' | '}
-                <strong>Ulazi:</strong> {firma.ulaz}{' | '}
-                <strong>Izlazi:</strong> {firma.izlaz}
-              </p>
-              <p style={{ margin: '6px 0' }}>
+            <Paper
+              component="section"
+              key={firma.id}
+              variant="outlined"
+              sx={{ p: { xs: 1.5, sm: 2 }, mb: 1.5, breakInside: 'avoid' }}
+            >
+              <Typography component="h4" variant="h6" fontWeight={800} sx={{ mb: 1 }}>
+                {firma.naziv}
+              </Typography>
+              <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mb: 1.5 }}>
+                <Chip size="small" label={`Kategorija: ${firma.kategorijaFirme || '-'}`} />
+                <Chip size="small" label={`Mesta: ${firma.brojMesta ?? '-'}`} />
+                <Chip size="small" label={`Popis: ${firma.popis}`} color="primary" />
+                <Chip size="small" label={`Ulazi: ${firma.ulaz}`} color="success" />
+                <Chip size="small" label={`Izlazi: ${firma.izlaz}`} color="error" />
+              </Stack>
+              <Typography variant="body2" sx={{ mb: 0.75 }}>
                 <strong>Popis po tipu:</strong>{' '}
                 {Object.entries(firma.poTipu).map(([tip, broj]) => `${tip}: ${broj}`).join(' | ') || '-'}
-              </p>
-              <p style={{ margin: '6px 0' }}>
+              </Typography>
+              <Typography variant="body2" sx={{ mb: 0.75 }}>
                 <strong>Popis po kategoriji:</strong>{' '}
                 {Object.entries(firma.poKategoriji).map(([kategorija, broj]) => `${kategorija}: ${broj}`).join(' | ') || '-'}
-              </p>
+              </Typography>
               {firma.brojMesta !== null && (
-                <p style={{ margin: '6px 0', color: firma.ukupnoPrekoracenje > 0 ? '#b91c1c' : '#166534' }}>
+                <Alert severity={firma.ukupnoPrekoracenje > 0 ? 'error' : 'success'} sx={{ mt: 1 }}>
                   <strong>Teretna mesečna vozila — maksimum u jednom danu:</strong> {firma.maxTeretnih} / {firma.brojMesta}
                   {firma.ukupnoPrekoracenje > 0
                     ? ` | prekoračenje kroz mesec: ${firma.ukupnoPrekoracenje} vozilo-dana`
                     : ' | nema prekoračenja'}
-                </p>
+                </Alert>
               )}
-              <details style={{ marginTop: 10 }}>
-                <summary style={{ cursor: 'pointer', fontWeight: 'bold' }}>Vozila na popisu ({firma.vozila.length} jedinstvenih tablica)</summary>
+              <Accordion disableGutters elevation={0} sx={{ mt: 1.5, border: 1, borderColor: 'divider', '&:before': { display: 'none' } }}>
+                <AccordionSummary expandIcon={<ExpandMore />}>
+                  <Typography fontWeight={700}>
+                    Vozila na popisu ({firma.vozila.length} jedinstvenih tablica)
+                  </Typography>
+                </AccordionSummary>
+                <AccordionDetails>
                 {firma.vozila.length === 0 ? (
-                  <p>Nema vozila na popisu.</p>
+                  <Typography color="text.secondary">Nema vozila na popisu.</Typography>
                 ) : (
-                  <div style={{ overflowX: 'auto', marginTop: 8 }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                      <thead>
-                        <tr style={{ backgroundColor: '#f3f4f6' }}>
-                          <th style={th}>Tablica</th>
-                          <th style={th}>Tip vozila</th>
-                          <th style={th}>Kategorija</th>
-                          <th style={th}>Broj popisa</th>
-                        </tr>
-                      </thead>
-                      <tbody>
+                  <TableContainer component={Paper} variant="outlined">
+                    <Table size="small" aria-label={`Vozila na popisu firme ${firma.naziv}`}>
+                      <TableHead>
+                        <TableRow sx={{ bgcolor: 'action.hover' }}>
+                          <TableCell>Tablica</TableCell>
+                          <TableCell>Tip vozila</TableCell>
+                          <TableCell>Kategorija</TableCell>
+                          <TableCell>Broj popisa</TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
                         {firma.vozila.map(vozilo => (
-                          <tr key={vozilo.tablica}>
-                            <td style={td}><strong>{vozilo.tablica}</strong></td>
-                            <td style={td}>{vozilo.tip}</td>
-                            <td style={td}>{vozilo.kategorija}</td>
-                            <td style={td}>{vozilo.brojPopisa}</td>
-                          </tr>
+                          <TableRow key={vozilo.tablica} hover>
+                            <TableCell sx={{ fontWeight: 700 }}>{vozilo.tablica}</TableCell>
+                            <TableCell>{vozilo.tip}</TableCell>
+                            <TableCell>{vozilo.kategorija}</TableCell>
+                            <TableCell>{vozilo.brojPopisa}</TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
                 )}
-              </details>
+                </AccordionDetails>
+              </Accordion>
               {firma.prekrseniDani.length > 0 && (
-                <details style={{ marginTop: 10 }}>
-                  <summary style={{ cursor: 'pointer', color: '#b91c1c', fontWeight: 'bold' }}>
-                    Prekoračenja ({firma.prekrseniDani.length} dana)
-                  </summary>
-                  <ul>
-                    {firma.prekrseniDani.map(dan => (
-                      <li key={dan.dan}>{dan.dan}: {dan.brojVozila} vozila, prekoračenje +{dan.prekoracenje}</li>
-                    ))}
-                  </ul>
-                </details>
+                <Accordion disableGutters elevation={0} sx={{ mt: 1, border: 1, borderColor: 'error.light', '&:before': { display: 'none' } }}>
+                  <AccordionSummary expandIcon={<ExpandMore />}>
+                    <Typography color="error.dark" fontWeight={700}>
+                      Prekoračenja ({firma.prekrseniDani.length} dana)
+                    </Typography>
+                  </AccordionSummary>
+                  <AccordionDetails>
+                    <Stack spacing={0.75}>
+                      {firma.prekrseniDani.map(dan => (
+                        <Typography key={dan.dan} variant="body2">
+                          {dan.dan}: {dan.brojVozila} vozila, prekoračenje +{dan.prekoracenje}
+                        </Typography>
+                      ))}
+                    </Stack>
+                  </AccordionDetails>
+                </Accordion>
               )}
-            </section>
+            </Paper>
           ))}
 
-          <div style={{ marginBottom: 20 }} className="no-print">
-            <button onClick={handleStampa} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-              🖨️ Štampaj
-            </button>
-          </div>
+          <Button className="no-print" variant="contained" onClick={handleStampa} sx={{ my: 2 }}>
+            Štampaj
+          </Button>
 
           <EmailForma
             subject={`Mesečni izveštaj po firmama — ${mesec}`}
@@ -995,9 +1080,6 @@ function MesecniIzvestaj() {
           />
         </>
       )}
-    </div>
+    </Box>
   )
 }
-
-const th = { border: '1px solid #ccc', padding: 8, textAlign: 'left' }
-const td = { border: '1px solid #ccc', padding: 8 }

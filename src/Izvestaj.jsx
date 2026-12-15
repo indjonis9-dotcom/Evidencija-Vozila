@@ -1,4 +1,17 @@
 import EmailForma from './EmailForma'
+import {
+  Box,
+  Button,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from '@mui/material'
 
 export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvori }) {
   // Razdvoji ulaze i izlaze
@@ -67,160 +80,128 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
     `${i + 1}. ${v.tablica} | ${v.tip_vozila} | ${v.firme?.naziv || '-'} | ${new Date(v.vreme).toLocaleTimeString('sr-RS')}`
   ).join('\n')
 
-  return (
-    <div style={{ padding: 20, maxWidth: 800, margin: 'auto' }}>
-      <div id="izvestaj-za-stampu">
-        <h2>Izveštaj smene</h2>
-        <p>
-          <strong>Datum:</strong> {new Date(smena.vreme_pocetka).toLocaleDateString('sr-RS')}<br />
-          <strong>Portir:</strong> {korisnik?.ime || '-'}<br />
-          <strong>Početak smene:</strong> {new Date(smena.vreme_pocetka).toLocaleString('sr-RS')}<br />
-          <strong>Kraj smene:</strong> {smena.vreme_kraja ? new Date(smena.vreme_kraja).toLocaleString('sr-RS') : '-'}
-        </p>
-
-        {/* PREGLED PO FIRMAMA */}
-        <h3>🏢 Popis po firmama i tipovima</h3>
-        {pregledRedovi.length === 0 ? (
-          <p>Nema popisanih vozila.</p>
-        ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 20 }}>
-            <thead>
-              <tr style={{ backgroundColor: '#e0e7ff' }}>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Firma</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center' }}>Mesečna</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center' }}>Dnevna</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center' }}>Putnička</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center' }}>Dozvoljeno</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center' }}>Prekoračenje</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pregledRedovi.map((red, i) => (
-                <tr key={`${red.firma}-${i}`} style={{ backgroundColor: red.prekoracenje > 0 ? '#fef2f2' : 'white' }}>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}><strong>{red.firma}</strong></td>
-                  <td style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center' }}>{red.mesecniBroj}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center' }}>{red.dnevniBroj}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center' }}>{red.putnickiBroj}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center' }}>{red.dozvoljeno ?? '-'}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6, textAlign: 'center', color: red.prekoracenje > 0 ? '#dc2626' : '#16a34a', fontWeight: 'bold' }}>
-                    {red.prekoracenje > 0 ? `+${red.prekoracenje}` : 'OK'}
-                  </td>
-                </tr>
+  const renderTabela = (zaglavlja, redovi, kljuc) => (
+    <TableContainer component={Paper} variant="outlined" sx={{ mb: 2 }}>
+      <Table size="small">
+        <TableHead>
+          <TableRow sx={{ bgcolor: 'action.hover' }}>
+            {zaglavlja.map((zaglavlje) => (
+              <TableCell key={zaglavlje}>{zaglavlje}</TableCell>
+            ))}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {redovi.map((red, indeks) => (
+            <TableRow key={kljuc(red, indeks)} hover>
+              {red.celije.map((celija, i) => (
+                <TableCell key={i}>{celija}</TableCell>
               ))}
-            </tbody>
-          </table>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  )
+
+  return (
+    <Box sx={{ maxWidth: 1000, mx: 'auto', p: { xs: 1.5, sm: 2.5 } }}>
+      <Box id="izvestaj-za-stampu">
+        <Typography component="h2" variant="h5" fontWeight={800} sx={{ mb: 1.5 }}>
+          Izveštaj smene
+        </Typography>
+        <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
+          <Typography><strong>Datum:</strong> {new Date(smena.vreme_pocetka).toLocaleDateString('sr-RS')}</Typography>
+          <Typography><strong>Portir:</strong> {korisnik?.ime || '-'}</Typography>
+          <Typography><strong>Početak smene:</strong> {new Date(smena.vreme_pocetka).toLocaleString('sr-RS')}</Typography>
+          <Typography><strong>Kraj smene:</strong> {smena.vreme_kraja ? new Date(smena.vreme_kraja).toLocaleString('sr-RS') : '-'}</Typography>
+        </Paper>
+
+        <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
+          🏢 Popis po firmama i tipovima
+        </Typography>
+        {pregledRedovi.length === 0 ? (
+          <Typography color="text.secondary" sx={{ mb: 2 }}>Nema popisanih vozila.</Typography>
+        ) : (
+          <TableContainer component={Paper} variant="outlined" sx={{ mb: 2 }}>
+            <Table size="small">
+              <TableHead>
+                <TableRow sx={{ bgcolor: 'primary.50' }}>
+                  {['Firma', 'Mesečna', 'Dnevna', 'Putnička', 'Dozvoljeno', 'Prekoračenje'].map((naslov) => (
+                    <TableCell key={naslov} align={naslov === 'Firma' ? 'left' : 'center'}>{naslov}</TableCell>
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {pregledRedovi.map((red, i) => (
+                  <TableRow key={`${red.firma}-${i}`} sx={{ bgcolor: red.prekoracenje > 0 ? 'error.50' : undefined }}>
+                    <TableCell><strong>{red.firma}</strong></TableCell>
+                    <TableCell align="center">{red.mesecniBroj}</TableCell>
+                    <TableCell align="center">{red.dnevniBroj}</TableCell>
+                    <TableCell align="center">{red.putnickiBroj}</TableCell>
+                    <TableCell align="center">{red.dozvoljeno ?? '-'}</TableCell>
+                    <TableCell align="center" sx={{ color: red.prekoracenje > 0 ? 'error.main' : 'success.main', fontWeight: 700 }}>
+                      {red.prekoracenje > 0 ? `+${red.prekoracenje}` : 'OK'}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
         )}
 
         {pregledRedovi.some(red => red.prekoracenje > 0) && (
-          <p style={{ color: '#dc2626', fontWeight: 'bold', marginBottom: 20 }}>
-            ⚠️ Prekoračenja:
-            {' '}
-            {pregledRedovi
-              .filter(red => red.prekoracenje > 0)
-              .map(red => `${red.firma}: +${red.prekoracenje}`)
-              .join('; ')}
-          </p>
+          <Typography color="error.main" fontWeight={700} sx={{ mb: 2 }}>
+            ⚠️ Prekoračenja: {pregledRedovi.filter(red => red.prekoracenje > 0).map(red => `${red.firma}: +${red.prekoracenje}`).join('; ')}
+          </Typography>
         )}
 
-        {/* POPIS */}
-        <h3>📋 Popis ({popis?.length || 0})</h3>
+        <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
+          📋 Popis ({popis?.length || 0})
+        </Typography>
         {(popis || []).length === 0 ? (
-          <p>Nema popisanih vozila.</p>
-        ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 20 }}>
-            <thead>
-              <tr style={{ backgroundColor: '#eee' }}>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>#</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Tablica</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Tip</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Firma</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Kategorija</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Napomena</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(popis || []).map((v, i) => (
-                <tr key={v.id}>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{i + 1}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}><strong>{v.tablica}</strong></td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{v.tip_vozila}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{v.firme?.naziv || '-'}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{v.kategorija}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{v.napomena || '-'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>Nema popisanih vozila.</Typography>
+        ) : renderTabela(
+          ['#', 'Tablica', 'Tip', 'Firma', 'Kategorija', 'Napomena'],
+          (popis || []).map((v, i) => ({
+            id: v.id,
+            celije: [i + 1, <strong key="tablica">{v.tablica}</strong>, v.tip_vozila, v.firme?.naziv || '-', v.kategorija, v.napomena || '-'],
+          })),
+          (red) => red.id,
         )}
 
-        {/* ULAZI */}
-        <h3>⬅️ Ulazi ({ulazi.length})</h3>
+        <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
+          ⬅️ Ulazi ({ulazi.length})
+        </Typography>
         {ulazi.length === 0 ? (
-          <p>Nema ulaza u ovoj smeni.</p>
-        ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 20 }}>
-            <thead>
-              <tr style={{ backgroundColor: '#e8f5e9' }}>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>#</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Tablica</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Tip</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Firma</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Vreme</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ulazi.map((v, i) => (
-                <tr key={v.id}>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{i + 1}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}><strong>{v.tablica}</strong></td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{v.tip_vozila}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{v.firme?.naziv || '-'}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{new Date(v.vreme).toLocaleTimeString('sr-RS')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>Nema ulaza u ovoj smeni.</Typography>
+        ) : renderTabela(
+          ['#', 'Tablica', 'Tip', 'Firma', 'Vreme'],
+          ulazi.map((v, i) => ({
+            id: v.id,
+            celije: [i + 1, <strong key="tablica">{v.tablica}</strong>, v.tip_vozila, v.firme?.naziv || '-', new Date(v.vreme).toLocaleTimeString('sr-RS')],
+          })),
+          (red) => red.id,
         )}
 
-        {/* IZLAZI */}
-        <h3>➡️ Izlazi ({izlazi.length})</h3>
+        <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
+          ➡️ Izlazi ({izlazi.length})
+        </Typography>
         {izlazi.length === 0 ? (
-          <p>Nema izlaza u ovoj smeni.</p>
-        ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#ffebee' }}>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>#</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Tablica</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Tip</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Firma</th>
-                <th style={{ border: '1px solid #ccc', padding: 6, textAlign: 'left' }}>Vreme</th>
-              </tr>
-            </thead>
-            <tbody>
-              {izlazi.map((v, i) => (
-                <tr key={v.id}>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{i + 1}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}><strong>{v.tablica}</strong></td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{v.tip_vozila}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{v.firme?.naziv || '-'}</td>
-                  <td style={{ border: '1px solid #ccc', padding: 6 }}>{new Date(v.vreme).toLocaleTimeString('sr-RS')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>Nema izlaza u ovoj smeni.</Typography>
+        ) : renderTabela(
+          ['#', 'Tablica', 'Tip', 'Firma', 'Vreme'],
+          izlazi.map((v, i) => ({
+            id: v.id,
+            celije: [i + 1, <strong key="tablica">{v.tablica}</strong>, v.tip_vozila, v.firme?.naziv || '-', new Date(v.vreme).toLocaleTimeString('sr-RS')],
+          })),
+          (red) => red.id,
         )}
-      </div>
+      </Box>
 
-      {/* Dugmad */}
-      <div style={{ marginTop: 30, display: 'flex', gap: 10, flexWrap: 'wrap' }} className="no-print">
-        <button onClick={handleStampa} style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
-          🖨️ Štampaj
-        </button>
-        <button onClick={onZatvori} style={{ padding: '10px 20px' }}>
-          Zatvori
-        </button>
-      </div>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 2 }} className="no-print">
+        <Button variant="contained" onClick={handleStampa}>🖨️ Štampaj</Button>
+        <Button variant="outlined" onClick={onZatvori}>Zatvori</Button>
+      </Stack>
 
       <EmailForma
         subject={`Izveštaj smene — ${new Date(smena.vreme_pocetka).toLocaleDateString('sr-RS')}`}
@@ -235,6 +216,6 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
         poFirmama={tekstPoFirmama}
         prekoracenja={tekstPrekoracenja}
       />
-    </div>
+    </Box>
   )
 }
