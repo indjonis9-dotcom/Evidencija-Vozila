@@ -146,31 +146,6 @@ export default function Prekoracenja({ onZatvori }) {
     setUcitavam(false)
   }
 
-  const handleSacuvaj = async () => {
-    if (rezultati.length === 0) return
-
-    setUcitavam(true)
-    try {
-      for (const r of rezultati) {
-        const { error } = await supabase
-          .from('prekoracenja')
-          .upsert({
-            firma_id: r.firma_id,
-            mesec: mesec,
-            dozvoljeno_mesta: r.dozvoljeno,
-            stvarno_vozila: r.max_stvarno,
-            prekoracenje: r.ukupno_prekoracenje,
-          }, { onConflict: 'firma_id,mesec' })
-
-        if (error) throw error
-      }
-      alert('Prekoračenja su sačuvana u bazu.')
-    } catch (e) {
-      setGreska(e.message)
-    }
-    setUcitavam(false)
-  }
-
   const pregledPoFirmama = new Map()
   for (const rezultat of rezultati) {
     pregledPoFirmama.set(rezultat.firma_id, { ...rezultat, potvrde: [] })
@@ -361,19 +336,6 @@ export default function Prekoracenja({ onZatvori }) {
           </Stack>
 
         </>
-      )}
-
-      {rezultati.length > 0 && (
-        <Button
-          variant="contained"
-          color="success"
-          onClick={handleSacuvaj}
-          disabled={ucitavam}
-          startIcon={ucitavam ? <CircularProgress size={18} color="inherit" /> : null}
-          sx={{ mt: 2 }}
-        >
-          {ucitavam ? 'Čuvam...' : '💾 Sačuvaj zbirno prekoračenje u bazu'}
-        </Button>
       )}
 
     </Box>
