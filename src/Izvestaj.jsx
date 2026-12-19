@@ -141,15 +141,23 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
                   <TableRow
                     key={`${red.firma}-${i}`}
                     sx={{
-                      bgcolor: red.prekoracenje > 0 ? 'error.lighter' : undefined,
+                      bgcolor: red.prekoracenje > 0
+                        ? 'error.lighter'
+                        : red.dnevniBroj > 0
+                          ? 'success.lighter'
+                          : undefined,
                       '&:hover': {
-                        bgcolor: red.prekoracenje > 0 ? 'error.light' : undefined,
+                        bgcolor: red.prekoracenje > 0
+                          ? 'error.light'
+                          : red.dnevniBroj > 0
+                            ? 'success.lighter'
+                            : undefined,
                       },
                     }}
                   >
                     <TableCell><strong>{red.firma}</strong></TableCell>
                     <TableCell align="center">{red.mesecniBroj}</TableCell>
-                    <TableCell align="center" sx={{ bgcolor: red.dnevniBroj > 0 ? 'success.lighter' : undefined, fontWeight: red.dnevniBroj > 0 ? 700 : undefined }}>
+                    <TableCell align="center" sx={{ fontWeight: red.dnevniBroj > 0 ? 700 : undefined }}>
                       {red.dnevniBroj}
                     </TableCell>
                     <TableCell align="center">{red.putnickiBroj}</TableCell>

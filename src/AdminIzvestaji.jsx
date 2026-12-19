@@ -376,11 +376,20 @@ function DnevniIzvestaj() {
                   </TableHead>
                   <TableBody>
                   {statistikaFirmi.map(f => (
-                    <TableRow key={f.id} sx={{ bgcolor: f.prekoracenje > 0 ? 'error.lighter' : undefined }}>
+                    <TableRow
+                      key={f.id}
+                      sx={{
+                        bgcolor: f.prekoracenje > 0
+                          ? 'error.lighter'
+                          : f.dnevna > 0
+                            ? 'success.lighter'
+                            : undefined,
+                      }}
+                    >
                       <TableCell sx={{ fontWeight: 700 }}>{f.naziv}</TableCell>
                       <TableCell align="center">{f.mesecni} {f.dozvoljeno !== null ? `/ ${f.dozvoljeno}` : ''}</TableCell>
                       <TableCell align="center">{f.putnicka}</TableCell>
-                      <TableCell align="center" sx={{ bgcolor: f.dnevna > 0 ? 'success.lighter' : undefined, fontWeight: f.dnevna > 0 ? 700 : undefined }}>
+                      <TableCell align="center" sx={{ fontWeight: f.dnevna > 0 ? 700 : undefined }}>
                         {f.dnevna}
                       </TableCell>
                       <TableCell align="center">
