@@ -8,6 +8,15 @@ export const theme = createTheme({
     },
     success: {
       main: '#16a34a',
+      lighter: '#e8f5e9',
+    },
+    error: {
+      main: '#d32f2f',
+      lighter: '#ffebee',
+    },
+    warning: {
+      main: '#ed6c02',
+      lighter: '#fff8e1',
     },
     background: {
       default: '#f4f7fb',
