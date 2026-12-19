@@ -163,6 +163,26 @@ export default function Prekoracenja({ onZatvori }) {
     setUcitavam(false)
   }
 
+  const pregledPoFirmama = new Map()
+  for (const rezultat of rezultati) {
+    pregledPoFirmama.set(rezultat.firma_id, { ...rezultat, potvrde: [] })
+  }
+  for (const firma of potvrdjenaPrekoracenja) {
+    const pregled = pregledPoFirmama.get(firma.firma_id) || {
+      firma_id: firma.firma_id,
+      naziv: firma.naziv,
+      dozvoljeno: null,
+      max_stvarno: null,
+      broj_dana: null,
+      ukupno_prekoracenje: null,
+      potvrde: [],
+    }
+    pregled.potvrde = firma.potvrde
+    pregledPoFirmama.set(firma.firma_id, pregled)
+  }
+  const zbirniPregled = [...pregledPoFirmama.values()]
+    .sort((a, b) => a.naziv.localeCompare(b.naziv, 'sr'))
+
   return (
     <Box sx={{ maxWidth: 1000, mx: 'auto', p: { xs: 1.5, sm: 2.5 } }}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2} sx={{ mb: 1 }}>
@@ -204,10 +224,62 @@ export default function Prekoracenja({ onZatvori }) {
         <Alert severity="success" sx={{ mb: 2 }}>Nema prekoračenja za izabrani mesec.</Alert>
       )}
 
+      {zbirniPregled.length > 0 && (
+        <Box sx={{ mb: 3 }}>
+          <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
+            Pregled prekoračenja po firmama
+          </Typography>
+          <TableContainer component={Paper} variant="outlined">
+            <Table size="small">
+              <TableHead>
+                <TableRow sx={{ bgcolor: 'action.hover' }}>
+                  <TableCell>Firma</TableCell>
+                  <TableCell align="right">Prekoračenje po popisu</TableCell>
+                  <TableCell align="right">Potvrdio portir</TableCell>
+                  <TableCell>Vozila potvrđena tokom smene</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {zbirniPregled.map(firma => (
+                  <TableRow
+                    key={firma.firma_id}
+                    sx={{
+                      bgcolor: firma.ukupno_prekoracenje > 0
+                        ? 'error.lighter'
+                        : firma.potvrde.length > 0
+                          ? 'warning.lighter'
+                          : undefined,
+                    }}
+                  >
+                    <TableCell sx={{ fontWeight: 700 }}>{firma.naziv}</TableCell>
+                    <TableCell
+                      align="right"
+                      sx={{ color: firma.ukupno_prekoracenje > 0 ? 'error.main' : undefined, fontWeight: 700 }}
+                    >
+                      {firma.ukupno_prekoracenje ?? '-'}
+                    </TableCell>
+                    <TableCell align="right">{firma.potvrde.length || '-'}</TableCell>
+                    <TableCell>
+                      {firma.potvrde.length > 0
+                        ? firma.potvrde.map(unos => (
+                          <Typography key={unos.id} variant="body2">
+                            {unos.tablica} — {new Date(unos.vreme).toLocaleString('sr-RS')}
+                          </Typography>
+                        ))
+                        : '-'}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Box>
+      )}
+
       {rezultati.length > 0 && (
         <>
           <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
-            Zbirna tabela prekoračenja po popisu
+            Detaljan obračun prekoračenja po popisu
           </Typography>
           <TableContainer component={Paper} variant="outlined" sx={{ mb: 3 }}>
             <Table size="small">
@@ -288,36 +360,6 @@ export default function Prekoracenja({ onZatvori }) {
         </>
       )}
 
-      {potvrdjenaPrekoracenja.length > 0 && (
-        <Box sx={{ mb: 3 }}>
-          <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
-            Prekoračenja koja je portir potvrdio tokom smene
-          </Typography>
-          <Typography color="text.secondary" sx={{ mb: 1.5 }}>
-            Ovi unosi se prikazuju odvojeno i ne menjaju obračun prekoračenja zasnovan na popisu.
-          </Typography>
-          <Stack spacing={2}>
-            {potvrdjenaPrekoracenja.map(firma => (
-              <Paper
-                key={firma.firma_id}
-                variant="outlined"
-                sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: 'warning.lighter', borderColor: 'warning.light' }}
-              >
-                <Typography component="h4" variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>
-                  {firma.naziv} ({firma.potvrde.length})
-                </Typography>
-                <Stack spacing={0.75}>
-                  {firma.potvrde.map(unos => (
-                    <Typography key={unos.id} variant="body2">
-                      {new Date(unos.vreme).toLocaleString('sr-RS')}: {unos.tablica} ({unos.tip_vozila}), potvrdio {unos.korisnici?.ime || 'portir'}
-                    </Typography>
-                  ))}
-                </Stack>
-              </Paper>
-            ))}
-          </Stack>
-        </Box>
-      )}
     </Box>
   )
 }
