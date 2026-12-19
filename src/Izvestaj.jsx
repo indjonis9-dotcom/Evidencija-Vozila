@@ -80,7 +80,7 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
     `${i + 1}. ${v.tablica} | ${v.tip_vozila} | ${v.firme?.naziv || '-'} | ${new Date(v.vreme).toLocaleTimeString('sr-RS')}`
   ).join('\n')
 
-  const renderTabela = (zaglavlja, redovi, kljuc) => (
+  const renderTabela = (zaglavlja, redovi, kljuc, stilReda) => (
     <TableContainer component={Paper} variant="outlined" sx={{ mb: 2 }}>
       <Table size="small">
         <TableHead>
@@ -92,7 +92,7 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
         </TableHead>
         <TableBody>
           {redovi.map((red, indeks) => (
-            <TableRow key={kljuc(red, indeks)} hover>
+            <TableRow key={kljuc(red, indeks)} hover sx={stilReda ? stilReda(red) : undefined}>
               {red.celije.map((celija, i) => (
                 <TableCell key={i}>{celija}</TableCell>
               ))}
@@ -133,10 +133,20 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
               </TableHead>
               <TableBody>
                 {pregledRedovi.map((red, i) => (
-                  <TableRow key={`${red.firma}-${i}`} sx={{ bgcolor: red.prekoracenje > 0 ? 'error.50' : undefined }}>
+                  <TableRow
+                    key={`${red.firma}-${i}`}
+                    sx={{
+                      bgcolor: red.prekoracenje > 0 ? 'error.lighter' : undefined,
+                      '&:hover': {
+                        bgcolor: red.prekoracenje > 0 ? 'error.light' : undefined,
+                      },
+                    }}
+                  >
                     <TableCell><strong>{red.firma}</strong></TableCell>
                     <TableCell align="center">{red.mesecniBroj}</TableCell>
-                    <TableCell align="center">{red.dnevniBroj}</TableCell>
+                    <TableCell align="center" sx={{ bgcolor: red.dnevniBroj > 0 ? 'success.lighter' : undefined, fontWeight: red.dnevniBroj > 0 ? 700 : undefined }}>
+                      {red.dnevniBroj}
+                    </TableCell>
                     <TableCell align="center">{red.putnickiBroj}</TableCell>
                     <TableCell align="center">{red.dozvoljeno ?? '-'}</TableCell>
                     <TableCell align="center" sx={{ color: red.prekoracenje > 0 ? 'error.main' : 'success.main', fontWeight: 700 }}>
@@ -164,9 +174,11 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
           ['#', 'Tablica', 'Tip', 'Firma', 'Kategorija', 'Napomena'],
           (popis || []).map((v, i) => ({
             id: v.id,
+            kategorija: v.kategorija,
             celije: [i + 1, <strong key="tablica">{v.tablica}</strong>, v.tip_vozila, v.firme?.naziv || '-', v.kategorija, v.napomena || '-'],
           })),
           (red) => red.id,
+          (red) => red.kategorija === 'dnevni' ? { bgcolor: 'success.lighter' } : undefined,
         )}
 
         <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
@@ -178,9 +190,11 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
           ['#', 'Tablica', 'Tip', 'Firma', 'Vreme'],
           ulazi.map((v, i) => ({
             id: v.id,
+            kategorija: v.kategorija,
             celije: [i + 1, <strong key="tablica">{v.tablica}</strong>, v.tip_vozila, v.firme?.naziv || '-', new Date(v.vreme).toLocaleTimeString('sr-RS')],
           })),
           (red) => red.id,
+          (red) => red.kategorija === 'dnevni' ? { bgcolor: 'success.lighter' } : undefined,
         )}
 
         <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
@@ -192,9 +206,11 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
           ['#', 'Tablica', 'Tip', 'Firma', 'Vreme'],
           izlazi.map((v, i) => ({
             id: v.id,
+            kategorija: v.kategorija,
             celije: [i + 1, <strong key="tablica">{v.tablica}</strong>, v.tip_vozila, v.firme?.naziv || '-', new Date(v.vreme).toLocaleTimeString('sr-RS')],
           })),
           (red) => red.id,
+          (red) => red.kategorija === 'dnevni' ? { bgcolor: 'success.lighter' } : undefined,
         )}
       </Box>
 

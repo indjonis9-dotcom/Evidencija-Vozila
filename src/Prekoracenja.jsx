@@ -207,7 +207,7 @@ export default function Prekoracenja({ onZatvori }) {
               </TableHead>
               <TableBody>
                 {rezultati.map((r) => (
-                  <TableRow key={r.firma_id} hover>
+                  <TableRow key={r.firma_id} hover sx={{ bgcolor: 'error.lighter' }}>
                     <TableCell><strong>{r.naziv}</strong></TableCell>
                     <TableCell align="right">{r.dozvoljeno}</TableCell>
                     <TableCell align="right">{r.max_stvarno}</TableCell>
@@ -226,7 +226,11 @@ export default function Prekoracenja({ onZatvori }) {
           </Typography>
           <Stack spacing={2}>
             {detalji.map((d) => (
-              <Paper key={d.naziv} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 } }}>
+              <Paper
+                key={d.naziv}
+                variant="outlined"
+                sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: 'error.lighter', borderColor: 'error.light' }}
+              >
                 <Typography component="h4" variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>
                   {d.naziv}
                 </Typography>

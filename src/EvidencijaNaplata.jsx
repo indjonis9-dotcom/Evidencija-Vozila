@@ -282,7 +282,7 @@ export default function EvidencijaNaplata({ onZatvori, dnevnoVozilo = null, onSa
             </TableHead>
             <TableBody>
               {naplate.map((naplata) => (
-                <TableRow key={naplata.id} hover>
+                <TableRow key={naplata.id} hover sx={{ bgcolor: 'success.lighter' }}>
                   <TableCell>{new Date(naplata.vreme_naplate).toLocaleTimeString('sr-RS', { hour: '2-digit', minute: '2-digit' })}</TableCell>
                   <TableCell>{naplata.firma_naziv}</TableCell>
                   <TableCell><strong>{naplata.tablica}</strong></TableCell>

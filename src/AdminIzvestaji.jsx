@@ -353,7 +353,9 @@ function DnevniIzvestaj() {
                       <TableCell sx={{ fontWeight: 700 }}>{f.naziv}</TableCell>
                       <TableCell align="center">{f.mesecni} {f.dozvoljeno !== null ? `/ ${f.dozvoljeno}` : ''}</TableCell>
                       <TableCell align="center">{f.putnicka}</TableCell>
-                      <TableCell align="center">{f.dnevna}</TableCell>
+                      <TableCell align="center" sx={{ bgcolor: f.dnevna > 0 ? 'success.lighter' : undefined, fontWeight: f.dnevna > 0 ? 700 : undefined }}>
+                        {f.dnevna}
+                      </TableCell>
                       <TableCell align="center">
                         <Chip
                           size="small"
@@ -394,7 +396,7 @@ function DnevniIzvestaj() {
                   </TableHead>
                   <TableBody>
                     {naplate.map((naplata) => (
-                      <TableRow key={naplata.id} hover>
+                      <TableRow key={naplata.id} hover sx={{ bgcolor: 'success.lighter' }}>
                         <TableCell>{new Date(naplata.vreme_naplate).toLocaleTimeString('sr-RS')}</TableCell>
                         <TableCell>{naplata.firma_naziv}</TableCell>
                         <TableCell sx={{ fontWeight: 700 }}>{naplata.tablica}</TableCell>
@@ -428,7 +430,11 @@ function DnevniIzvestaj() {
                   </TableHead>
                   <TableBody>
                     {unosi.map((u) => (
-                      <TableRow key={u.id} hover>
+                      <TableRow
+                        key={u.id}
+                        hover
+                        sx={{ bgcolor: u.kategorija === 'dnevni' ? 'success.lighter' : undefined }}
+                      >
                         <TableCell>{new Date(u.vreme).toLocaleTimeString('sr-RS')}</TableCell>
                         <TableCell>{u.tip_unosa}</TableCell>
                         <TableCell sx={{ fontWeight: 700 }}>{u.tablica}</TableCell>
@@ -676,7 +682,11 @@ function FirmeIzvestaj() {
               </TableHead>
               <TableBody>
               {podaci.map((r) => (
-                <TableRow key={r.naziv} hover>
+                <TableRow
+                  key={r.naziv}
+                  hover
+                  sx={{ bgcolor: r.prekoracenje > 0 ? 'error.lighter' : undefined }}
+                >
                   <TableCell sx={{ fontWeight: 700 }}>{r.naziv}</TableCell>
                   <TableCell>{r.broj_mesta || '-'}</TableCell>
                   <TableCell>{r.mesta_vozila}</TableCell>
@@ -735,7 +745,7 @@ function VozilaIzvestaj() {
 
       let query = supabase
         .from('evidencija')
-        .select('tablica, tip_vozila, firma_id, vreme, firme(naziv)')
+        .select('tablica, tip_vozila, kategorija, firma_id, vreme, firme(naziv)')
         .gte('vreme', pocetak)
         .lt('vreme', kraj)
         .order('vreme', { ascending: false })
@@ -751,10 +761,14 @@ function VozilaIzvestaj() {
           mapa[e.tablica] = {
             tablica: e.tablica,
             tip_vozila: e.tip_vozila,
+            kategorija: e.kategorija,
             firma: e.firme?.naziv || '-',
             broj: 0,
             poslednji: e.vreme,
           }
+        }
+        if (e.kategorija === 'dnevni') {
+          mapa[e.tablica].kategorija = 'dnevni'
         }
         mapa[e.tablica].broj++
         if (new Date(e.vreme) > new Date(mapa[e.tablica].poslednji)) {
@@ -848,7 +862,11 @@ function VozilaIzvestaj() {
               </TableHead>
               <TableBody>
               {filtrirano.map((p) => (
-                <TableRow key={p.tablica} hover>
+                <TableRow
+                  key={p.tablica}
+                  hover
+                  sx={{ bgcolor: p.kategorija === 'dnevni' ? 'success.lighter' : undefined }}
+                >
                   <TableCell sx={{ fontWeight: 700 }}>{p.tablica}</TableCell>
                   <TableCell>{p.tip_vozila}</TableCell>
                   <TableCell>{p.firma}</TableCell>
@@ -1092,7 +1110,7 @@ function MesecniIzvestaj() {
                 </TableHead>
                 <TableBody>
                   {podaci.naplatePoFirmama.map((firma) => (
-                    <TableRow key={firma.id} hover>
+                    <TableRow key={firma.id} hover sx={{ bgcolor: 'success.lighter' }}>
                       <TableCell sx={{ fontWeight: 700 }}>{firma.naziv}</TableCell>
                       <TableCell align="right">{firma.broj}</TableCell>
                       <TableCell align="right">{formatDinara(firma.kes.iznos)}</TableCell>
@@ -1122,7 +1140,13 @@ function MesecniIzvestaj() {
               component="section"
               key={firma.id}
               variant="outlined"
-              sx={{ p: { xs: 1.5, sm: 2 }, mb: 1.5, breakInside: 'avoid' }}
+              sx={{
+                p: { xs: 1.5, sm: 2 },
+                mb: 1.5,
+                breakInside: 'avoid',
+                bgcolor: firma.ukupnoPrekoracenje > 0 ? 'error.lighter' : undefined,
+                borderColor: firma.ukupnoPrekoracenje > 0 ? 'error.light' : undefined,
+              }}
             >
               <Typography component="h4" variant="h6" fontWeight={800} sx={{ mb: 1 }}>
                 {firma.naziv}
@@ -1172,7 +1196,11 @@ function MesecniIzvestaj() {
                       </TableHead>
                       <TableBody>
                         {firma.vozila.map(vozilo => (
-                          <TableRow key={vozilo.tablica} hover>
+                          <TableRow
+                            key={vozilo.tablica}
+                            hover
+                            sx={{ bgcolor: vozilo.kategorija === 'dnevni' ? 'success.lighter' : undefined }}
+                          >
                             <TableCell sx={{ fontWeight: 700 }}>{vozilo.tablica}</TableCell>
                             <TableCell>{vozilo.tip}</TableCell>
                             <TableCell>{vozilo.kategorija}</TableCell>
