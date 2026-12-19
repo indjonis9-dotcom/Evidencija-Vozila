@@ -17,6 +17,7 @@ import {
 } from '@mui/material'
 import { supabase } from './supabaseClient'
 import { izracunajMaksimumPoDanuISmeni } from './popisHelper'
+import { jePrekoracenjePotvrdjeno } from './prekoracenjeHelper'
 
 export default function Prekoracenja({ onZatvori }) {
   const [mesec, setMesec] = useState(() => {
@@ -25,6 +26,7 @@ export default function Prekoracenja({ onZatvori }) {
   })
   const [rezultati, setRezultati] = useState([])
   const [detalji, setDetalji] = useState([])
+  const [potvrdjenaPrekoracenja, setPotvrdjenaPrekoracenja] = useState([])
   const [greska, setGreska] = useState(null)
   const [ucitavam, setUcitavam] = useState(false)
   const [provereno, setProvereno] = useState(false)
@@ -35,6 +37,7 @@ export default function Prekoracenja({ onZatvori }) {
     setProvereno(false)
     setRezultati([])
     setDetalji([])
+    setPotvrdjenaPrekoracenja([])
 
     try {
       // 1. Nađi sve firme sa broj_mesta (mesečni)
@@ -59,15 +62,16 @@ export default function Prekoracenja({ onZatvori }) {
 
       const noviRezultati = []
       const noviDetalji = []
+      const novaPotvrdjenaPrekoracenja = []
 
       for (const firma of firme) {
-        // 3. Uzmi sve popise te firme u mesecu (samo kamion/kombi/autobus)
+        // Učitaj popise i odvojeno sačuvane potvrde portira za teretna vozila.
         const { data: zapisi, error: errZapisi } = await supabase
           .from('evidencija')
-          .select('tablica, vreme, tip_vozila, smena_id')
+          .select('id, tablica, vreme, tip_vozila, smena_id, tip_unosa, napomena, prekoracenje_potvrdjeno, korisnici(ime)')
           .eq('firma_id', firma.id)
-          .eq('tip_unosa', 'popis')
           .in('tip_vozila', ['kamion', 'kombi', 'autobus'])
+          .or('tip_unosa.eq.popis,prekoracenje_potvrdjeno.eq.true')
           .gte('vreme', pocetakMeseca)
           .lt('vreme', krajMeseca)
           .order('vreme', { ascending: true })
@@ -76,7 +80,17 @@ export default function Prekoracenja({ onZatvori }) {
 
         if (!zapisi || zapisi.length === 0) continue
 
-        const poDanu = izracunajMaksimumPoDanuISmeni(zapisi)
+        const popisi = zapisi.filter(z => z.tip_unosa === 'popis')
+        const potvrde = zapisi.filter(jePrekoracenjePotvrdjeno)
+        if (potvrde.length > 0) {
+          novaPotvrdjenaPrekoracenja.push({
+            firma_id: firma.id,
+            naziv: firma.naziv,
+            potvrde,
+          })
+        }
+
+        const poDanu = izracunajMaksimumPoDanuISmeni(popisi)
 
         // Za svaki dan koristi se najveći broj jedinstvenih vozila u jednoj smeni.
         let ukupnoPrekoracenje = 0
@@ -115,6 +129,7 @@ export default function Prekoracenja({ onZatvori }) {
 
       setRezultati(noviRezultati)
       setDetalji(noviDetalji)
+      setPotvrdjenaPrekoracenja(novaPotvrdjenaPrekoracenja)
       setProvereno(true)
     } catch (e) {
       setGreska(e.message)
@@ -185,14 +200,14 @@ export default function Prekoracenja({ onZatvori }) {
 
       {greska && <Alert severity="error" sx={{ mb: 2 }}>{greska}</Alert>}
 
-      {provereno && rezultati.length === 0 && (
+      {provereno && rezultati.length === 0 && potvrdjenaPrekoracenja.length === 0 && (
         <Alert severity="success" sx={{ mb: 2 }}>Nema prekoračenja za izabrani mesec.</Alert>
       )}
 
       {rezultati.length > 0 && (
         <>
           <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
-            Zbirna tabela prekoračenja
+            Zbirna tabela prekoračenja po popisu
           </Typography>
           <TableContainer component={Paper} variant="outlined" sx={{ mb: 3 }}>
             <Table size="small">
@@ -271,6 +286,37 @@ export default function Prekoracenja({ onZatvori }) {
             {ucitavam ? 'Čuvam...' : '💾 Sačuvaj u bazu'}
           </Button>
         </>
+      )}
+
+      {potvrdjenaPrekoracenja.length > 0 && (
+        <Box sx={{ mb: 3 }}>
+          <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
+            Prekoračenja koja je portir potvrdio tokom smene
+          </Typography>
+          <Typography color="text.secondary" sx={{ mb: 1.5 }}>
+            Ovi unosi se prikazuju odvojeno i ne menjaju obračun prekoračenja zasnovan na popisu.
+          </Typography>
+          <Stack spacing={2}>
+            {potvrdjenaPrekoracenja.map(firma => (
+              <Paper
+                key={firma.firma_id}
+                variant="outlined"
+                sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: 'warning.lighter', borderColor: 'warning.light' }}
+              >
+                <Typography component="h4" variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>
+                  {firma.naziv} ({firma.potvrde.length})
+                </Typography>
+                <Stack spacing={0.75}>
+                  {firma.potvrde.map(unos => (
+                    <Typography key={unos.id} variant="body2">
+                      {new Date(unos.vreme).toLocaleString('sr-RS')}: {unos.tablica} ({unos.tip_vozila}), potvrdio {unos.korisnici?.ime || 'portir'}
+                    </Typography>
+                  ))}
+                </Stack>
+              </Paper>
+            ))}
+          </Stack>
+        </Box>
       )}
     </Box>
   )

@@ -18,6 +18,7 @@ import {
   Typography,
 } from '@mui/material'
 import { supabase } from './supabaseClient'
+import { jePrekoracenjePotvrdjeno } from './prekoracenjeHelper'
 
 export default function AdminSmene() {
   const [smene, setSmene] = useState([])
@@ -50,7 +51,7 @@ export default function AdminSmene() {
     setIzabranaSmena(smena)
     const { data, error } = await supabase
       .from('evidencija')
-      .select('*, firme(naziv)')
+      .select('*, firme(naziv), korisnici(ime)')
       .eq('smena_id', smena.id)
       .order('vreme', { ascending: true })
 
@@ -122,6 +123,7 @@ export default function AdminSmene() {
                   <TableCell>Tip vozila</TableCell>
                   <TableCell>Firma</TableCell>
                   <TableCell>Vreme</TableCell>
+                  <TableCell>Napomena</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -132,6 +134,11 @@ export default function AdminSmene() {
                     <TableCell>{d.tip_vozila}</TableCell>
                     <TableCell>{d.firme?.naziv || '-'}</TableCell>
                     <TableCell>{new Date(d.vreme).toLocaleTimeString('sr-RS')}</TableCell>
+                    <TableCell>
+                      {jePrekoracenjePotvrdjeno(d)
+                        ? <Chip size="small" color="warning" label="Prekoračenje potvrđeno" />
+                        : d.napomena || '-'}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

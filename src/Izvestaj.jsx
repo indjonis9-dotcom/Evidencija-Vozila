@@ -1,4 +1,5 @@
 import EmailForma from './EmailForma'
+import { jePrekoracenjePotvrdjeno } from './prekoracenjeHelper'
 import {
   Box,
   Button,
@@ -17,6 +18,7 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
   // Razdvoji ulaze i izlaze
   const ulazi = (ulaziIzlazi || []).filter(u => u.tip_unosa === 'ulaz')
   const izlazi = (ulaziIzlazi || []).filter(u => u.tip_unosa === 'izlaz')
+  const potvrdjenaPrekoracenja = (ulaziIzlazi || []).filter(jePrekoracenjePotvrdjeno)
 
   const pregledPoFirmama = {}
   for (const vozilo of (popis || [])) {
@@ -63,6 +65,9 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
     .filter(red => red.prekoracenje > 0)
     .map(red => `${red.firma}: ${red.mesecniBroj} vozila, dozvoljeno ${red.dozvoljeno}, prekoračenje +${red.prekoracenje}`)
     .join('\n') || 'Nema prekoračenja.'
+  const tekstPotvrdjenihPrekoracenja = potvrdjenaPrekoracenja.map(unos =>
+    `${new Date(unos.vreme).toLocaleString('sr-RS')}: ${unos.tablica} (${unos.firme?.naziv || 'Bez firme / Ostali'}), potvrdio ${unos.korisnici?.ime || 'portir'}`
+  ).join('\n') || 'Nema prekoračenja potvrđenih tokom smene.'
 
   const handleStampa = () => {
     window.print()
@@ -165,6 +170,28 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
           </Typography>
         )}
 
+        {potvrdjenaPrekoracenja.length > 0 && (
+          <>
+            <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
+              ⚠️ Prekoračenja potvrđena tokom smene ({potvrdjenaPrekoracenja.length})
+            </Typography>
+            {renderTabela(
+              ['Vreme', 'Firma', 'Tablica', 'Tip vozila', 'Portir'],
+              potvrdjenaPrekoracenja.map(unos => ({
+                id: unos.id,
+                celije: [
+                  new Date(unos.vreme).toLocaleString('sr-RS'),
+                  unos.firme?.naziv || 'Bez firme / Ostali',
+                  <strong key="tablica">{unos.tablica}</strong>,
+                  unos.tip_vozila,
+                  unos.korisnici?.ime || '-',
+                ],
+              })),
+              (red) => red.id,
+            )}
+          </>
+        )}
+
         <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
           📋 Popis ({popis?.length || 0})
         </Typography>
@@ -224,13 +251,13 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
         datum={new Date(smena.vreme_pocetka).toLocaleDateString('sr-RS')}
         portir={korisnik?.ime || 'Nepoznat'}
         brojVozila={popis?.length || 0}
-        sadrzaj={`Popis:\n${tekstPopis || '(nema popisanih vozila)'}\n\nPo firmama:\n${tekstPoFirmama || '(nema pregleda po firmama i tipovima)'}`}
+        sadrzaj={`Popis:\n${tekstPopis || '(nema popisanih vozila)'}\n\nPo firmama:\n${tekstPoFirmama || '(nema pregleda po firmama i tipovima)'}\n\nPrekoračenja potvrđena tokom smene:\n${tekstPotvrdjenihPrekoracenja}`}
         brojUlaza={ulazi.length}
         ulazi={tekstUlazi}
         brojIzlaza={izlazi.length}
         izlazi={tekstIzlazi}
         poFirmama={tekstPoFirmama}
-        prekoracenja={tekstPrekoracenja}
+        prekoracenja={`${tekstPrekoracenja}\n\nPotvrđena tokom smene:\n${tekstPotvrdjenihPrekoracenja}`}
       />
     </Box>
   )

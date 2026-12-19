@@ -100,6 +100,7 @@ export default function FormaUlazIzlaz({ smenaId, portirId, tipUnosa, onSacuvano
         tip_vozila: unos.tipVozila,
         kategorija: unos.kategorija,
         tip_unosa: tipUnosa,
+        prekoracenje_potvrdjeno: prekoracenjePotvrdjeno,
         napomena: napomene || null,
       })
 

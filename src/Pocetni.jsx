@@ -167,7 +167,7 @@ export default function Pocetni({ session, onOdjava }) {
 
     const { data: uiData, error: errUI } = await supabase
       .from('evidencija')
-      .select('*, firme(naziv, broj_mesta)')
+      .select('*, firme(naziv, broj_mesta), korisnici(ime)')
       .in('tip_unosa', ['ulaz', 'izlaz'])
       .eq('smena_id', smenaId)
       .order('vreme', { ascending: false })
