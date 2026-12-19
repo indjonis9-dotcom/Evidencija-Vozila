@@ -33,7 +33,7 @@ import EmailForma from './EmailForma'
 import { ocistiTablicu } from './tablicaHelper'
 import { izracunajMaksimumPoDanuISmeni } from './popisHelper'
 import { sumirajNaplate } from './naplateHelper'
-import { jePrekoracenjePotvrdjeno } from './prekoracenjeHelper'
+import { izracunajUkupnoPrekoracenje, jePrekoracenjePotvrdjeno } from './prekoracenjeHelper'
 
 const formatDinara = (iznos) => `${new Intl.NumberFormat('sr-RS').format(iznos)} din`
 
@@ -212,7 +212,8 @@ function DnevniIzvestaj() {
           const brMes = izracunajMaksimumPoDanuISmeni(f.mesecniTeretni).get(datum) || 0
           const brPut = izracunajMaksimumPoDanuISmeni(f.putnicka).get(datum) || 0
           const brDnev = izracunajMaksimumPoDanuISmeni(f.dnevna).get(datum) || 0
-          const prek = (f.dozvoljeno !== null && brMes > f.dozvoljeno) ? (brMes - f.dozvoljeno) : 0
+          const prekoracenjePoPopisu = (f.dozvoljeno !== null && brMes > f.dozvoljeno) ? (brMes - f.dozvoljeno) : 0
+          const brojPotvrdjenihPrekoracenja = f.potvrdjenaPrekoracenja.length
           return {
             id: f.id,
             naziv: f.naziv,
@@ -220,8 +221,9 @@ function DnevniIzvestaj() {
             mesecni: brMes,
             putnicka: brPut,
             dnevna: brDnev,
-            brojPotvrdjenihPrekoracenja: f.potvrdjenaPrekoracenja.length,
-            prekoracenje: prek
+            prekoracenjePoPopisu,
+            brojPotvrdjenihPrekoracenja,
+            prekoracenje: izracunajUkupnoPrekoracenje(prekoracenjePoPopisu, brojPotvrdjenihPrekoracenja),
           }
         })
         .sort((a, b) => b.prekoracenje - a.prekoracenje || a.naziv.localeCompare(b.naziv))
@@ -303,11 +305,11 @@ function DnevniIzvestaj() {
   ).join('\n')
 
   const tekstPoFirmama = statistikaFirmi.map(f =>
-    `• ${f.naziv}: Mesečna=${f.mesecni}${f.dozvoljeno !== null ? '/' + f.dozvoljeno : ''} | Putnička=${f.putnicka} | Dnevna=${f.dnevna}${f.prekoracenje > 0 ? ' | ⚠️ PREKORAČENJE po popisu: +' + f.prekoracenje : ''} | Potvrdio portir=${f.brojPotvrdjenihPrekoracenja}`
+    `• ${f.naziv}: Mesečna=${f.mesecni}${f.dozvoljeno !== null ? '/' + f.dozvoljeno : ''} | Putnička=${f.putnicka} | Dnevna=${f.dnevna} | Prekoračenje ukupno=${f.prekoracenje} (popis=${f.prekoracenjePoPopisu}, potvrde=${f.brojPotvrdjenihPrekoracenja})`
   ).join('\n')
 
   const tekstPrekoracenja = prekoracenjaDanas.length > 0
-    ? prekoracenjaDanas.map(f => `⚠️ ${f.naziv}: ${f.mesecni} vozila (dozvoljeno ${f.dozvoljeno}) -> PREKORAČENJE +${f.prekoracenje}`).join('\n')
+    ? prekoracenjaDanas.map(f => `⚠️ ${f.naziv}: ukupno prekoračenje +${f.prekoracenje} (po popisu +${f.prekoracenjePoPopisu}, potvrde portira ${f.brojPotvrdjenihPrekoracenja})`).join('\n')
     : 'Nema prekoračenja utvrđenih popisom za ovaj dan.'
   const tekstPotvrdjenihPrekoracenja = potvrdjenaPrekoracenjaDanas.map(u =>
     `⚠️ ${u.firme?.naziv || 'Bez firme / Ostali'}: ${u.tablica} — ${new Date(u.vreme).toLocaleTimeString('sr-RS')} (potvrdio ${u.korisnici?.ime || 'portir'})`
@@ -370,7 +372,7 @@ function DnevniIzvestaj() {
                       <TableCell align="center">Mesečna (teretna)</TableCell>
                       <TableCell align="center">Putnička</TableCell>
                       <TableCell align="center">Dnevna</TableCell>
-                      <TableCell align="center">Prekoračenje</TableCell>
+                      <TableCell align="center">Ukupno prekoračenje</TableCell>
                       <TableCell align="center">Potvrdio portir</TableCell>
                     </TableRow>
                   </TableHead>
@@ -670,12 +672,13 @@ function FirmeIzvestaj() {
         const ulaz = vozila.filter(e => e.tip_unosa === 'ulaz').length
         const izlaz = vozila.filter(e => e.tip_unosa === 'izlaz').length
         const jedinstveneTablice = new Set(popis.map(e => e.tablica)).size
-        const potvrdjenaPrekoracenja = vozila.filter(jePrekoracenjePotvrdjeno).length
         const poDanu = izracunajMaksimumPoDanuISmeni(
           popis.filter(e => ['kamion', 'kombi', 'autobus'].includes(e.tip_vozila)),
         )
         const mestaVozila = Math.max(0, ...poDanu.values())
-        const prekoracenje = f.broj_mesta ? Math.max(0, mestaVozila - f.broj_mesta) : 0
+        const prekoracenjePoPopisu = f.broj_mesta ? Math.max(0, mestaVozila - f.broj_mesta) : 0
+        const potvrdjenaPrekoracenja = vozila.filter(jePrekoracenjePotvrdjeno).length
+        const prekoracenje = izracunajUkupnoPrekoracenje(prekoracenjePoPopisu, potvrdjenaPrekoracenja)
 
         return {
           naziv: f.naziv,
@@ -684,12 +687,13 @@ function FirmeIzvestaj() {
           popis: popis.length,
           jedinstvene: jedinstveneTablice,
           mesta_vozila: mestaVozila,
+          prekoracenjePoPopisu,
           prekoracenje,
           potvrdjenaPrekoracenja,
           ulaz,
           izlaz,
         }
-      }).filter(r => r.popis > 0 || r.ulaz > 0 || r.izlaz > 0)
+      }).filter(r => r.popis > 0 || r.ulaz > 0 || r.izlaz > 0 || r.potvrdjenaPrekoracenja > 0)
 
       setPodaci(rezultat)
     } catch (e) {
@@ -703,7 +707,7 @@ function FirmeIzvestaj() {
   const pripremiTekst = () => {
     if (podaci.length === 0) return ''
     return podaci.map(r =>
-      `${r.naziv} | mesta: ${r.broj_mesta || '-'} | teretna: ${r.mesta_vozila} | prekoračenje po popisu: ${r.prekoracenje} | potvrđeno tokom smene: ${r.potvrdjenaPrekoracenja} | ulaz: ${r.ulaz} | izlaz: ${r.izlaz}`
+      `${r.naziv} | mesta: ${r.broj_mesta || '-'} | teretna: ${r.mesta_vozila} | prekoračenje po popisu: ${r.prekoracenjePoPopisu} | potvrđeno tokom smene: ${r.potvrdjenaPrekoracenja} | ukupno prekoračenje: ${r.prekoracenje} | ulaz: ${r.ulaz} | izlaz: ${r.izlaz}`
     ).join('\n')
   }
 
@@ -748,8 +752,9 @@ function FirmeIzvestaj() {
                   <TableCell>Firma</TableCell>
                   <TableCell>Mesta</TableCell>
                   <TableCell>Teretna</TableCell>
-                  <TableCell>Prekoračenje</TableCell>
+                  <TableCell>Po popisu</TableCell>
                   <TableCell>Potvrdio portir</TableCell>
+                  <TableCell>Ukupno</TableCell>
                   <TableCell>Ulaz</TableCell>
                   <TableCell>Izlaz</TableCell>
                 </TableRow>
@@ -767,12 +772,19 @@ function FirmeIzvestaj() {
                   <TableCell>
                     <Chip
                       size="small"
-                      label={r.prekoracenje}
-                      color={r.prekoracenje > 0 ? 'error' : 'success'}
+                      label={r.prekoracenjePoPopisu}
+                      color={r.prekoracenjePoPopisu > 0 ? 'error' : 'success'}
                     />
                   </TableCell>
                   <TableCell sx={{ color: r.potvrdjenaPrekoracenja > 0 ? 'warning.dark' : undefined, fontWeight: r.potvrdjenaPrekoracenja > 0 ? 700 : undefined }}>
                     {r.potvrdjenaPrekoracenja}
+                  </TableCell>
+                  <TableCell>
+                    <Chip
+                      size="small"
+                      label={r.prekoracenje}
+                      color={r.prekoracenje > 0 ? 'error' : 'success'}
+                    />
                   </TableCell>
                   <TableCell>{r.ulaz}</TableCell>
                   <TableCell>{r.izlaz}</TableCell>
@@ -1063,6 +1075,11 @@ function MesecniIzvestaj() {
           }))
           .filter(dan => dan.prekoracenje > 0)
           .sort((a, b) => a.dan.localeCompare(b.dan))
+        const ukupnoPrekoracenjePoPopisu = prekrseniDani.reduce((suma, dan) => suma + dan.prekoracenje, 0)
+        const ukupnoPrekoracenje = izracunajUkupnoPrekoracenje(
+          ukupnoPrekoracenjePoPopisu,
+          potvrdjenaPrekoracenja.length,
+        )
 
         return {
           ...firma,
@@ -1075,7 +1092,8 @@ function MesecniIzvestaj() {
           poKategoriji,
           prekrseniDani,
           maxTeretnih: Math.max(0, ...poDanu.values()),
-          ukupnoPrekoracenje: prekrseniDani.reduce((suma, dan) => suma + dan.prekoracenje, 0),
+          ukupnoPrekoracenjePoPopisu,
+          ukupnoPrekoracenje,
         }
       }).sort((a, b) => a.naziv.localeCompare(b.naziv, 'sr'))
 
@@ -1121,7 +1139,7 @@ function MesecniIzvestaj() {
       ).join('\n') || '  Nema potvrđenih prekoračenja'
       const poTipu = Object.entries(firma.poTipu).map(([tip, broj]) => `${tip}: ${broj}`).join(', ') || '-'
       const poKategoriji = Object.entries(firma.poKategoriji).map(([kategorija, broj]) => `${kategorija}: ${broj}`).join(', ') || '-'
-      return `${firma.naziv} | kategorija firme: ${firma.kategorijaFirme || '-'} | dozvoljeno mesta: ${firma.brojMesta ?? '-'}\nPopis: ${firma.popis} | Ulaz: ${firma.ulaz} | Izlaz: ${firma.izlaz}\nPo tipu vozila: ${poTipu}\nPo kategoriji: ${poKategoriji}\nVozila:\n${listaVozila}\nPrekoračenja po danima (popis):\n${prekrseniDani}\nPrekoračenja potvrđena tokom smene:\n${potvrdjenaPrekoracenja}`
+      return `${firma.naziv} | kategorija firme: ${firma.kategorijaFirme || '-'} | dozvoljeno mesta: ${firma.brojMesta ?? '-'}\nPopis: ${firma.popis} | Ulaz: ${firma.ulaz} | Izlaz: ${firma.izlaz}\nPo tipu vozila: ${poTipu}\nPo kategoriji: ${poKategoriji}\nVozila:\n${listaVozila}\nPrekoračenja po danima (popis):\n${prekrseniDani}\nPrekoračenja potvrđena tokom smene:\n${potvrdjenaPrekoracenja}\nUkupno prekoračenje: ${firma.ukupnoPrekoracenjePoPopisu} po popisu + ${firma.potvrdjenaPrekoracenja.length} potvrda = ${firma.ukupnoPrekoracenje}`
     }).join('\n\n')
     const detaljiNaplate = podaci.naplatePoFirmama.map(firma =>
       `${firma.naziv}: ${firma.broj} naplata | keš ${formatDinara(firma.kes.iznos)} | kartica ${formatDinara(firma.kartica.iznos)} | ukupno ${formatDinara(firma.iznos)}`
@@ -1248,12 +1266,17 @@ function MesecniIzvestaj() {
                 <strong>Popis po kategoriji:</strong>{' '}
                 {Object.entries(firma.poKategoriji).map(([kategorija, broj]) => `${kategorija}: ${broj}`).join(' | ') || '-'}
               </Typography>
-              {firma.brojMesta !== null && (
+              {(firma.brojMesta !== null || firma.potvrdjenaPrekoracenja.length > 0) && (
                 <Alert severity={firma.ukupnoPrekoracenje > 0 ? 'error' : 'success'} sx={{ mt: 1 }}>
-                  <strong>Prekoračenje prema popisu — teretna mesečna vozila, maksimum u jednom danu:</strong> {firma.maxTeretnih} / {firma.brojMesta}
-                  {firma.ukupnoPrekoracenje > 0
-                    ? ` | prekoračenje kroz mesec: ${firma.ukupnoPrekoracenje} vozilo-dana`
-                    : ' | nema prekoračenja prema popisu'}
+                  {firma.brojMesta !== null && (
+                    <Typography component="div">
+                      Prekoračenje po popisu: {firma.maxTeretnih} / {firma.brojMesta} — {firma.ukupnoPrekoracenjePoPopisu}
+                    </Typography>
+                  )}
+                  <Typography component="div">
+                    Potvrđeno tokom smene: {firma.potvrdjenaPrekoracenja.length}
+                  </Typography>
+                  <strong>Ukupno prekoračenje: {firma.ukupnoPrekoracenje}</strong>
                 </Alert>
               )}
               {firma.potvrdjenaPrekoracenja.length > 0 && (

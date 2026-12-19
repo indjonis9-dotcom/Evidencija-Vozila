@@ -17,7 +17,7 @@ import {
 } from '@mui/material'
 import { supabase } from './supabaseClient'
 import { izracunajMaksimumPoDanuISmeni } from './popisHelper'
-import { jePrekoracenjePotvrdjeno } from './prekoracenjeHelper'
+import { izracunajUkupnoPrekoracenje, jePrekoracenjePotvrdjeno } from './prekoracenjeHelper'
 
 export default function Prekoracenja({ onZatvori }) {
   const [mesec, setMesec] = useState(() => {
@@ -93,7 +93,7 @@ export default function Prekoracenja({ onZatvori }) {
         const poDanu = izracunajMaksimumPoDanuISmeni(popisi)
 
         // Za svaki dan koristi se najveći broj jedinstvenih vozila u jednoj smeni.
-        let ukupnoPrekoracenje = 0
+        let ukupnoPrekoracenjePoPopisu = 0
         let maxStvarno = 0
         const detaljiFirme = []
 
@@ -102,7 +102,7 @@ export default function Prekoracenja({ onZatvori }) {
 
           if (brojVozila > firma.broj_mesta) {
             const prekoracenje = brojVozila - firma.broj_mesta
-            ukupnoPrekoracenje += prekoracenje
+            ukupnoPrekoracenjePoPopisu += prekoracenje
             detaljiFirme.push({
               datum,
               stvarno: brojVozila,
@@ -111,19 +111,27 @@ export default function Prekoracenja({ onZatvori }) {
           }
         }
 
+        const ukupnoPrekoracenje = izracunajUkupnoPrekoracenje(
+          ukupnoPrekoracenjePoPopisu,
+          potvrde.length,
+        )
         if (ukupnoPrekoracenje > 0) {
           noviRezultati.push({
             firma_id: firma.id,
             naziv: firma.naziv,
             dozvoljeno: firma.broj_mesta,
             max_stvarno: maxStvarno,
+            ukupno_prekoracenje_po_popisu: ukupnoPrekoracenjePoPopisu,
+            ukupno_prekoracenje_potvrdjeno: potvrde.length,
             ukupno_prekoracenje: ukupnoPrekoracenje,
             broj_dana: detaljiFirme.length,
           })
-          noviDetalji.push({
-            naziv: firma.naziv,
-            detalji: detaljiFirme.sort((a, b) => a.datum.localeCompare(b.datum)),
-          })
+          if (detaljiFirme.length > 0) {
+            noviDetalji.push({
+              naziv: firma.naziv,
+              detalji: detaljiFirme.sort((a, b) => a.datum.localeCompare(b.datum)),
+            })
+          }
         }
       }
 
@@ -194,7 +202,8 @@ export default function Prekoracenja({ onZatvori }) {
 
       <Typography color="text.secondary" sx={{ mb: 2 }}>
         Računaju se samo <strong>kamion, kombi i autobus</strong>. Putnička vozila se ne računaju.
-        Prekoračenje se računa <strong>po danu</strong> — maksimalan broj vozila u jednom popisu tog dana.
+        Prekoračenje po popisu računa se <strong>po danu</strong> — prema maksimalnom broju vozila u jednom popisu.
+        Svaka potvrda portira dodaje se posebno u ukupan broj prekoračenja.
       </Typography>
 
       <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
@@ -237,6 +246,7 @@ export default function Prekoracenja({ onZatvori }) {
                   <TableCell align="right">Prekoračenje po popisu</TableCell>
                   <TableCell align="right">Potvrdio portir</TableCell>
                   <TableCell>Vozila potvrđena tokom smene</TableCell>
+                  <TableCell align="right">Ukupno prekoračenje</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -256,7 +266,7 @@ export default function Prekoracenja({ onZatvori }) {
                       align="right"
                       sx={{ color: firma.ukupno_prekoracenje > 0 ? 'error.main' : undefined, fontWeight: 700 }}
                     >
-                      {firma.ukupno_prekoracenje ?? '-'}
+                      {firma.ukupno_prekoracenje_po_popisu > 0 ? firma.ukupno_prekoracenje_po_popisu : '-'}
                     </TableCell>
                     <TableCell align="right">{firma.potvrde.length || '-'}</TableCell>
                     <TableCell>
@@ -268,6 +278,9 @@ export default function Prekoracenja({ onZatvori }) {
                         ))
                         : '-'}
                     </TableCell>
+                    <TableCell align="right" sx={{ color: firma.ukupno_prekoracenje > 0 ? 'error.main' : undefined, fontWeight: 700 }}>
+                      {firma.ukupno_prekoracenje ?? '-'}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -276,7 +289,7 @@ export default function Prekoracenja({ onZatvori }) {
         </Box>
       )}
 
-      {rezultati.length > 0 && (
+      {rezultati.some(r => r.ukupno_prekoracenje_po_popisu > 0) && (
         <>
           <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
             Detaljan obračun prekoračenja po popisu
@@ -289,18 +302,18 @@ export default function Prekoracenja({ onZatvori }) {
                   <TableCell align="right">Dozvoljeno</TableCell>
                   <TableCell align="right">Max u danu</TableCell>
                   <TableCell align="right">Dana sa prekoračenjem</TableCell>
-                  <TableCell align="right">Ukupno prekoračenje</TableCell>
+                  <TableCell align="right">Prekoračenje po popisu</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {rezultati.map((r) => (
+                {rezultati.filter(r => r.ukupno_prekoracenje_po_popisu > 0).map((r) => (
                   <TableRow key={r.firma_id} hover sx={{ bgcolor: 'error.lighter' }}>
                     <TableCell><strong>{r.naziv}</strong></TableCell>
                     <TableCell align="right">{r.dozvoljeno}</TableCell>
                     <TableCell align="right">{r.max_stvarno}</TableCell>
                     <TableCell align="right">{r.broj_dana}</TableCell>
                     <TableCell align="right" sx={{ color: 'error.main', fontWeight: 700 }}>
-                      {r.ukupno_prekoracenje}
+                      {r.ukupno_prekoracenje_po_popisu}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -347,17 +360,20 @@ export default function Prekoracenja({ onZatvori }) {
             ))}
           </Stack>
 
-          <Button
-            variant="contained"
-            color="success"
-            onClick={handleSacuvaj}
-            disabled={ucitavam}
-            startIcon={ucitavam ? <CircularProgress size={18} color="inherit" /> : null}
-            sx={{ mt: 2 }}
-          >
-            {ucitavam ? 'Čuvam...' : '💾 Sačuvaj u bazu'}
-          </Button>
         </>
+      )}
+
+      {rezultati.length > 0 && (
+        <Button
+          variant="contained"
+          color="success"
+          onClick={handleSacuvaj}
+          disabled={ucitavam}
+          startIcon={ucitavam ? <CircularProgress size={18} color="inherit" /> : null}
+          sx={{ mt: 2 }}
+        >
+          {ucitavam ? 'Čuvam...' : '💾 Sačuvaj zbirno prekoračenje u bazu'}
+        </Button>
       )}
 
     </Box>

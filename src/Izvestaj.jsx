@@ -1,5 +1,5 @@
 import EmailForma from './EmailForma'
-import { jePrekoracenjePotvrdjeno } from './prekoracenjeHelper'
+import { izracunajUkupnoPrekoracenje, jePrekoracenjePotvrdjeno } from './prekoracenjeHelper'
 import {
   Box,
   Button,
@@ -31,6 +31,7 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
         mesečne: new Set(),
         dnevne: new Set(),
         putničke: new Set(),
+        potvrdjenaPrekoracenja: [],
       }
     }
     const kategorija = vozilo.kategorija || 'mesecni'
@@ -44,26 +45,48 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
     }
   }
 
+  for (const unos of potvrdjenaPrekoracenja) {
+    const firmaNaziv = unos.firme?.naziv || 'Bez firme / Ostali'
+    const firmaKljuc = unos.firma_id || firmaNaziv
+    if (!pregledPoFirmama[firmaKljuc]) {
+      pregledPoFirmama[firmaKljuc] = {
+        firma: firmaNaziv,
+        dozvoljeno: unos.firme?.broj_mesta ?? null,
+        mesečne: new Set(),
+        dnevne: new Set(),
+        putničke: new Set(),
+        potvrdjenaPrekoracenja: [],
+      }
+    }
+    pregledPoFirmama[firmaKljuc].potvrdjenaPrekoracenja.push(unos)
+  }
+
   const pregledRedovi = Object.values(pregledPoFirmama)
-    .map(red => ({
-      ...red,
-      mesecniBroj: red.mesečne.size,
-      dnevniBroj: red.dnevne.size,
-      putnickiBroj: red.putničke.size,
-      prekoracenje: red.dozvoljeno !== null
+    .map(red => {
+      const prekoracenjePoPopisu = red.dozvoljeno !== null
         ? Math.max(0, red.mesečne.size - red.dozvoljeno)
-        : 0,
-    }))
-    .filter(red => red.mesecniBroj > 0 || red.dnevniBroj > 0 || red.putnickiBroj > 0)
+        : 0
+      const brojPotvrdjenihPrekoracenja = red.potvrdjenaPrekoracenja.length
+      return {
+        ...red,
+        mesecniBroj: red.mesečne.size,
+        dnevniBroj: red.dnevne.size,
+        putnickiBroj: red.putničke.size,
+        prekoracenjePoPopisu,
+        brojPotvrdjenihPrekoracenja,
+        prekoracenje: izracunajUkupnoPrekoracenje(prekoracenjePoPopisu, brojPotvrdjenihPrekoracenja),
+      }
+    })
+    .filter(red => red.mesecniBroj > 0 || red.dnevniBroj > 0 || red.putnickiBroj > 0 || red.brojPotvrdjenihPrekoracenja > 0)
     .sort((a, b) => a.firma.localeCompare(b.firma, 'sr'))
 
   const tekstPoFirmama = pregledRedovi.map(red =>
-    `${red.firma} | Mesečna: ${red.mesecniBroj}${red.dozvoljeno !== null ? '/' + red.dozvoljeno : ''} | Dnevna: ${red.dnevniBroj} | Putnička: ${red.putnickiBroj}${red.prekoracenje > 0 ? ' | PREKORAČENJE +' + red.prekoracenje : ''}`
+    `${red.firma} | Mesečna: ${red.mesecniBroj}${red.dozvoljeno !== null ? '/' + red.dozvoljeno : ''} | Dnevna: ${red.dnevniBroj} | Putnička: ${red.putnickiBroj} | Ukupno prekoračenje: ${red.prekoracenje} (popis=${red.prekoracenjePoPopisu}, potvrde=${red.brojPotvrdjenihPrekoracenja})`
   ).join('\n\n')
 
   const tekstPrekoracenja = pregledRedovi
     .filter(red => red.prekoracenje > 0)
-    .map(red => `${red.firma}: ${red.mesecniBroj} vozila, dozvoljeno ${red.dozvoljeno}, prekoračenje +${red.prekoracenje}`)
+    .map(red => `${red.firma}: ukupno prekoračenje +${red.prekoracenje} (po popisu +${red.prekoracenjePoPopisu}, potvrde portira ${red.brojPotvrdjenihPrekoracenja})`)
     .join('\n') || 'Nema prekoračenja.'
   const tekstPotvrdjenihPrekoracenja = potvrdjenaPrekoracenja.map(unos =>
     `${new Date(unos.vreme).toLocaleString('sr-RS')}: ${unos.tablica} (${unos.firme?.naziv || 'Bez firme / Ostali'}), potvrdio ${unos.korisnici?.ime || 'portir'}`
@@ -122,16 +145,16 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
         </Paper>
 
         <Typography component="h3" variant="h6" fontWeight={700} sx={{ mb: 1 }}>
-          🏢 Popis po firmama i tipovima
+          🏢 Pregled po firmama: popis i potvrde prekoračenja
         </Typography>
         {pregledRedovi.length === 0 ? (
-          <Typography color="text.secondary" sx={{ mb: 2 }}>Nema popisanih vozila.</Typography>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>Nema popisanih vozila ni potvrđenih prekoračenja.</Typography>
         ) : (
           <TableContainer component={Paper} variant="outlined" sx={{ mb: 2 }}>
             <Table size="small">
               <TableHead>
                 <TableRow sx={{ bgcolor: 'primary.50' }}>
-                  {['Firma', 'Mesečna', 'Dnevna', 'Putnička', 'Dozvoljeno', 'Prekoračenje'].map((naslov) => (
+                  {['Firma', 'Mesečna', 'Dnevna', 'Putnička', 'Dozvoljeno', 'Po popisu', 'Potvrdio portir', 'Ukupno prekoračenje'].map((naslov) => (
                     <TableCell key={naslov} align={naslov === 'Firma' ? 'left' : 'center'}>{naslov}</TableCell>
                   ))}
                 </TableRow>
@@ -162,6 +185,8 @@ export default function Izvestaj({ smena, popis, ulaziIzlazi, korisnik, onZatvor
                     </TableCell>
                     <TableCell align="center">{red.putnickiBroj}</TableCell>
                     <TableCell align="center">{red.dozvoljeno ?? '-'}</TableCell>
+                    <TableCell align="center">{red.prekoracenjePoPopisu || '-'}</TableCell>
+                    <TableCell align="center">{red.brojPotvrdjenihPrekoracenja || '-'}</TableCell>
                     <TableCell align="center" sx={{ color: red.prekoracenje > 0 ? 'error.main' : 'success.main', fontWeight: 700 }}>
                       {red.prekoracenje > 0 ? `+${red.prekoracenje}` : 'OK'}
                     </TableCell>
